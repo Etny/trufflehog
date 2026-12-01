@@ -1,10 +1,16 @@
 mod consts;
 mod data;
+mod poke;
 mod solution;
+mod solver;
+
+use std::fs::File;
+use std::io::Write;
 
 use anyhow::Result;
 
 use crate::solution::Solution;
+use crate::solver::Solver;
 
 fn main() -> Result<()> {
     // Print some art :)
@@ -14,14 +20,13 @@ fn main() -> Result<()> {
     data::load_distances()?;
     data::load_orders()?;
 
-    let mut sol = Solution::random();
-    let text: String = String::from(&sol);
+    let mut solver = Solver::new();
 
-    println!("{}", text);
-    sol.calculate_score();
-    println!("{}", sol.cost);
+    solver.solve();
 
-    println!("{}", data::get_dist(287, 321) + data::get_dist(321, 287));
+    let solution = solver.solve();
+    let text = String::from(solution);
+    std::fs::write("solution.txt", text)?;
 
     Ok(())
 }

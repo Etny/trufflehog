@@ -3,44 +3,41 @@ use std::{arch::x86_64::_mm512_maskz_range_round_ps, default};
 use crate::data::{ORDER_COUNT, get_dist, get_order};
 
 pub struct Solution {
-    pathA: WagonPath,
-    pathB: WagonPath,
+    pub paths: [WagonPath; 2],
     pub cost: u64,
+    pub visit_count: [(u8, u8); ORDER_COUNT],
 }
 
 #[derive(Default)]
-struct WagonPath {
-    routes: [Vec<usize>; 5],
+pub struct WagonPath {
+    pub routes: [Vec<usize>; 5],
 }
 
 impl Solution {
     pub fn new_empty() -> Self {
-        let mut empty = Self {
-            pathA: WagonPath::new_empty(),
-            pathB: WagonPath::new_empty(),
+        Self {
+            paths: [WagonPath::new_empty(), WagonPath::new_empty()],
             cost: 0,
-        };
-
-        empty.pathA.routes[0][0] = 3;
-        empty.pathA.routes[0].push(1);
-        empty.pathA.routes[0].push(3);
-        empty.pathA.routes[0].push(0);
-        empty
+            visit_count: [(0, 0); ORDER_COUNT],
+        }
     }
 
     pub fn random() -> Self {
+        let mut visit_count = [(0, 0); ORDER_COUNT];
+        let patha = WagonPath::random(&mut visit_count);
+        let pathb = WagonPath::random(&mut visit_count);
         Self {
-            pathA: WagonPath::random(),
-            pathB: WagonPath::random(),
+            paths: [patha, pathb],
             cost: 0,
+            visit_count,
         }
     }
 
     pub fn calculate_score(&mut self) {
-        let mut visit_count: [(u8, u8); ORDER_COUNT] = [(0, 0); ORDER_COUNT];
+        self.visit_count = [(0, 0); ORDER_COUNT];
         let mut travel_time = 0;
-        self.pathA.run_costs(&mut travel_time, &mut visit_count);
-        self.pathB.run_costs(&mut travel_time, &mut visit_count);
+        self.paths[0].run_costs(&mut travel_time, &mut self.visit_count);
+        self.paths[1].run_costs(&mut travel_time, &mut self.visit_count);
 
         println!("Travel time: {}", travel_time);
         let mut penalty: u64 = 0;
@@ -48,7 +45,7 @@ impl Solution {
         let mut unserviced = 0;
         for idx in 1..ORDER_COUNT {
             let order = get_order(idx);
-            let pattern = visit_count[idx];
+            let pattern = self.visit_count[idx];
             let serviced = pattern.0 != 0xff && pattern.1 >= order.freq;
             if !serviced {
                 unserviced += 1;
@@ -63,13 +60,21 @@ impl Solution {
 }
 
 fn mark_day(day: usize, pattern: &mut (u8, u8)) {
-    if pattern.0 & (1 << day) != 0 {
-        pattern.0 = 0xff;
-    } else {
-        pattern.0 |= 1 << day;
-    }
+    // if pattern.0 & (1 << day) != 0 {
+    //     pattern.0 = 0xff;
+    // } else {
+    pattern.0 |= 1 << day;
+    // }
 
     pattern.1 += 1;
+}
+
+pub fn is_allowed_on_day(freq: u8, day: usize) -> bool {
+    match day {
+        1 => freq != 3,
+        2 => freq != 2,
+        _ => true,
+    }
 }
 
 impl WagonPath {
@@ -79,7 +84,9 @@ impl WagonPath {
             let mut last_loc = 287;
             for idx in route {
                 let order = get_order(*idx);
-                mark_day(day, &mut visit_count[*idx]);
+                if *idx != 0 {
+                    mark_day(day, &mut visit_count[*idx]);
+                }
                 let travel_cost = get_dist(last_loc, order.location);
                 let total_cost = (travel_cost + order.time) as u64;
                 *travel_time += total_cost;
@@ -94,22 +101,30 @@ impl WagonPath {
 
         for route in &mut routes {
             route.push(0);
+            route.push(0);
         }
 
         Self { routes }
     }
 
-    pub fn random() -> Self {
+    pub fn random(visit_count: &mut [(u8, u8); ORDER_COUNT]) -> Self {
         let mut routes: [Vec<usize>; 5] = Default::default();
 
-        for route in &mut routes {
+        for day in 0..5 {
             let mut budget = 41400;
             let mut room: u32 = 100_000;
             let mut last_loc = 287;
 
             loop {
-                let idx = fastrand::usize(0..ORDER_COUNT);
-                let order = get_order(idx);
+                let mut idx = fastrand::usize(0..ORDER_COUNT);
+                let mut order = get_order(idx);
+                while !is_allowed_on_day(order.freq, day)
+                    || visit_count[idx].0 & 1 << day != 0
+                    || visit_count[idx].1 >= order.freq
+                {
+                    idx = fastrand::usize(0..ORDER_COUNT);
+                    order = get_order(idx);
+                }
                 let travel_cost = get_dist(last_loc, order.location);
                 let total_cost = (travel_cost + order.time) as u32;
                 let to_base_cost = get_dist(order.location, 0) as u32;
@@ -120,7 +135,7 @@ impl WagonPath {
                 if room < (order.containers as u16 * order.volume) as u32 {
                     budget -= get_dist(last_loc, 0) as u32;
                     if budget > 30 * 60 {
-                        route.push(0);
+                        routes[day].push(0);
                         room = 100_000;
                         budget -= 30 * 60;
                     } else {
@@ -130,11 +145,12 @@ impl WagonPath {
                     budget -= total_cost;
                     room -= (order.containers as u16 * order.volume) as u32;
                     last_loc = order.location;
-                    route.push(idx);
+                    routes[day].push(idx);
+                    mark_day(day, &mut visit_count[idx]);
                 }
             }
 
-            route.push(0);
+            routes[day].push(0);
         }
 
         Self { routes }
@@ -142,12 +158,12 @@ impl WagonPath {
 
     pub fn write_route(&self, wagon_id: u8, builder: &mut String) {
         for day in 0..5 {
-            for (i, node) in self.routes[day].iter().enumerate() {
+            for (i, node) in self.routes[day].iter().enumerate().skip(1) {
                 builder.push_str(&format!(
                     "{};{};{};{}\n",
                     wagon_id,
                     day + 1,
-                    i + 1,
+                    i,
                     get_order(*node).id
                 ));
             }
@@ -158,8 +174,8 @@ impl WagonPath {
 impl From<&Solution> for String {
     fn from(value: &Solution) -> Self {
         let mut builder = String::new();
-        value.pathA.write_route(1, &mut builder);
-        value.pathB.write_route(2, &mut builder);
+        value.paths[0].write_route(1, &mut builder);
+        value.paths[1].write_route(2, &mut builder);
         builder
     }
 }
