@@ -1,11 +1,14 @@
 use std::{arch::x86_64::_mm512_maskz_range_round_ps, default};
 
-use crate::data::{ORDER_COUNT, get_dist, get_order};
+use crate::{
+    data::{ORDER_COUNT, Order, get_dist, get_order},
+    plan::Availability,
+};
 
 pub struct Solution {
     pub paths: [WagonPath; 2],
     pub cost: u64,
-    pub visit_count: [(u8, u8); ORDER_COUNT],
+    pub availability: [Availability; ORDER_COUNT],
 }
 
 #[derive(Default)]
@@ -15,29 +18,29 @@ pub struct WagonPath {
 
 impl Solution {
     pub fn new_empty() -> Self {
+        let availability = Availability::make_availabilities();
         Self {
             paths: [WagonPath::new_empty(), WagonPath::new_empty()],
             cost: 0,
-            visit_count: [(0, 0); ORDER_COUNT],
+            availability,
         }
     }
 
     pub fn random() -> Self {
-        let mut visit_count = [(0, 0); ORDER_COUNT];
-        let patha = WagonPath::random(&mut visit_count);
-        let pathb = WagonPath::random(&mut visit_count);
+        let mut availability = Availability::make_availabilities();
+        let patha = WagonPath::random(&mut availability);
+        let pathb = WagonPath::random(&mut availability);
         Self {
             paths: [patha, pathb],
             cost: 0,
-            visit_count,
+            availability,
         }
     }
 
     pub fn calculate_score(&mut self) {
-        self.visit_count = [(0, 0); ORDER_COUNT];
         let mut travel_time = 0;
-        self.paths[0].run_costs(&mut travel_time, &mut self.visit_count);
-        self.paths[1].run_costs(&mut travel_time, &mut self.visit_count);
+        self.paths[0].run_costs(&mut travel_time);
+        self.paths[1].run_costs(&mut travel_time);
 
         println!("Travel time: {}", travel_time);
         let mut penalty: u64 = 0;
@@ -45,11 +48,10 @@ impl Solution {
         let mut unserviced = 0;
         for idx in 1..ORDER_COUNT {
             let order = get_order(idx);
-            let pattern = self.visit_count[idx];
-            let serviced = pattern.0 != 0xff && pattern.1 >= order.freq;
+            let serviced = self.availability[idx].visit_count() >= order.freq;
             if !serviced {
                 unserviced += 1;
-                penalty += (order.time * order.freq as u16 * 3) as u64;
+                penalty += order.penalty() as u64;
             }
         }
 
@@ -59,40 +61,18 @@ impl Solution {
     }
 }
 
-fn mark_day(day: usize, pattern: &mut (u8, u8)) {
-    // if pattern.0 & (1 << day) != 0 {
-    //     pattern.0 = 0xff;
-    // } else {
-    pattern.0 |= 1 << day;
-    // }
-
-    pattern.1 += 1;
-}
-
-pub fn is_allowed_on_day(freq: u8, day: usize) -> bool {
-    match day {
-        1 => freq != 3,
-        2 => freq != 2,
-        _ => true,
-    }
-}
-
 impl WagonPath {
-    pub fn run_costs(&self, travel_time: &mut u64, visit_count: &mut [(u8, u8); ORDER_COUNT]) {
+    pub fn run_costs(&self, travel_time: &mut u64) {
         for day in 0..5 {
             let route = &self.routes[day];
             let mut last_loc = 287;
-            for idx in route {
+            for idx in route.iter().skip(1) {
                 let order = get_order(*idx);
-                if *idx != 0 {
-                    mark_day(day, &mut visit_count[*idx]);
-                }
                 let travel_cost = get_dist(last_loc, order.location);
                 let total_cost = (travel_cost + order.time) as u64;
                 *travel_time += total_cost;
                 last_loc = order.location;
             }
-            *travel_time += 30 * 60;
         }
     }
 
@@ -107,10 +87,11 @@ impl WagonPath {
         Self { routes }
     }
 
-    pub fn random(visit_count: &mut [(u8, u8); ORDER_COUNT]) -> Self {
+    pub fn random(availability: &mut [Availability; ORDER_COUNT]) -> Self {
         let mut routes: [Vec<usize>; 5] = Default::default();
 
         for day in 0..5 {
+            routes[day].push(0);
             let mut budget = 41400;
             let mut room: u32 = 100_000;
             let mut last_loc = 287;
@@ -118,16 +99,13 @@ impl WagonPath {
             loop {
                 let mut idx = fastrand::usize(0..ORDER_COUNT);
                 let mut order = get_order(idx);
-                while !is_allowed_on_day(order.freq, day)
-                    || visit_count[idx].0 & 1 << day != 0
-                    || visit_count[idx].1 >= order.freq
-                {
+                while !availability[idx].is_day_available(order, day) {
                     idx = fastrand::usize(0..ORDER_COUNT);
                     order = get_order(idx);
                 }
                 let travel_cost = get_dist(last_loc, order.location);
                 let total_cost = (travel_cost + order.time) as u32;
-                let to_base_cost = get_dist(order.location, 0) as u32;
+                let to_base_cost = get_dist(order.location, Order::dump().location) as u32;
 
                 if budget < total_cost + to_base_cost {
                     break;
@@ -146,7 +124,7 @@ impl WagonPath {
                     room -= (order.containers as u16 * order.volume) as u32;
                     last_loc = order.location;
                     routes[day].push(idx);
-                    mark_day(day, &mut visit_count[idx]);
+                    availability[idx].mark_day(order, day);
                 }
             }
 

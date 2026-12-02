@@ -1,5 +1,6 @@
 mod consts;
 mod data;
+mod plan;
 mod poke;
 mod solution;
 mod solver;
@@ -20,12 +21,12 @@ fn main() -> Result<()> {
     data::load_distances()?;
     data::load_orders()?;
 
-    let mut solver = Solver::new();
-
-    solver.solve();
-
-    let solution = solver.solve();
-    let text = String::from(solution);
+    //let mut solver = Solver::new();
+    //solver.solve();
+    //let solution = solver.solve();
+    let mut solution = Solution::random();
+    solution.calculate_score();
+    let text = String::from(&solution);
     std::fs::write("solution.txt", text)?;
 
     Ok(())

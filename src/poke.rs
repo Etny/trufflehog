@@ -1,6 +1,6 @@
 use crate::{
     data::{ORDER_COUNT, get_dist, get_order},
-    solution::{Solution, is_allowed_on_day},
+    solution::Solution,
 };
 
 pub enum Poked {
@@ -48,7 +48,7 @@ impl Poked {
                 delta += get_dist(before_order.location, order.location) as i64;
                 delta += order.time as i64;
 
-                if sol.visit_count[*idx].1 == order.freq - 1 {
+                if sol.availability[*idx].visit_count() == order.freq - 1 {
                     delta -= (order.time * order.freq as u16 * 3) as i64;
                 }
 
@@ -70,7 +70,7 @@ impl Poked {
                 delta -= remove_order.time as i64;
 
                 let order = get_order(remove_idx);
-                if sol.visit_count[remove_idx].1 == order.freq {
+                if sol.availability[remove_idx].visit_count() == order.freq {
                     delta += (order.time * order.freq as u16 * 3) as i64;
                 }
 
@@ -114,14 +114,12 @@ impl Poked {
                 day,
                 path,
             } => {
-                sol.visit_count[idx].1 += 1;
-                sol.visit_count[idx].0 |= 1 << day;
+                sol.availability[idx].mark_day(get_order(idx), day);
                 sol.paths[path].routes[day].insert(when, idx);
             }
             Poked::Remove { when, day, path } => {
                 let idx = sol.paths[path].routes[day][when];
-                sol.visit_count[idx].1 -= 1;
-                sol.visit_count[idx].0 &= !(1 << day);
+                sol.availability[idx].unmark_day(get_order(idx), day as u8);
                 sol.paths[path].routes[day].remove(when);
             }
             Poked::MoveTo {
@@ -150,10 +148,7 @@ impl Poked {
 
             let mut tries = 0;
 
-            while tries < 100 && !is_allowed_on_day(get_order(idx).freq, day)
-                || sol.visit_count[idx].1 >= get_order(idx).freq
-                || sol.visit_count[idx].0 & (1 << day) != 0
-            {
+            while tries < 100 && sol.availability[idx].is_day_available(get_order(idx), day) {
                 idx = fastrand::usize(0..ORDER_COUNT);
                 tries += 1;
             }

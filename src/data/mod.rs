@@ -36,6 +36,20 @@ pub struct Order {
     pub location: usize,
 }
 
+impl Order {
+    pub fn penalty(&self) -> u16 {
+        self.time * self.freq as u16 * 3
+    }
+
+    pub fn is_dump(&self) -> bool {
+        self.id == 0
+    }
+
+    pub fn dump() -> &'static Order {
+        get_order(0)
+    }
+}
+
 pub const ORDER_COUNT: usize = 1178;
 pub type Orders = [Order; ORDER_COUNT];
 pub type Distances = [[u16; 1099]; 1099];
@@ -96,7 +110,7 @@ pub fn load_orders() -> Result<()> {
         freq: 0,
         containers: 0,
         volume: 0,
-        time: 0,
+        time: 30 * 60,
         //time_f: 0.0,
         location: 287,
     };
