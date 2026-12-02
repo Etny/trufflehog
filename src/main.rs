@@ -25,6 +25,7 @@ fn main() -> Result<()> {
     //solver.solve();
     //let solution = solver.solve();
     let mut solution = Solution::random();
+    // let mut solution = Solution::new_empty();
     solution.calculate_score();
     let text = String::from(&solution);
     std::fs::write("solution.txt", text)?;

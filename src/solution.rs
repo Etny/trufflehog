@@ -2,11 +2,11 @@ use std::{arch::x86_64::_mm512_maskz_range_round_ps, default};
 
 use crate::{
     data::{ORDER_COUNT, Order, get_dist, get_order},
-    plan::Availability,
+    plan::{Availability, Plan, empty_plan, random_plan},
 };
 
 pub struct Solution {
-    pub paths: [WagonPath; 2],
+    pub paths: [Plan; 2],
     pub cost: u64,
     pub availability: [Availability; ORDER_COUNT],
 }
@@ -20,7 +20,7 @@ impl Solution {
     pub fn new_empty() -> Self {
         let availability = Availability::make_availabilities();
         Self {
-            paths: [WagonPath::new_empty(), WagonPath::new_empty()],
+            paths: [empty_plan(), empty_plan()],
             cost: 0,
             availability,
         }
@@ -28,10 +28,11 @@ impl Solution {
 
     pub fn random() -> Self {
         let mut availability = Availability::make_availabilities();
-        let patha = WagonPath::random(&mut availability);
-        let pathb = WagonPath::random(&mut availability);
         Self {
-            paths: [patha, pathb],
+            paths: [
+                random_plan(&mut availability),
+                random_plan(&mut availability),
+            ],
             cost: 0,
             availability,
         }
@@ -39,8 +40,11 @@ impl Solution {
 
     pub fn calculate_score(&mut self) {
         let mut travel_time = 0;
-        self.paths[0].run_costs(&mut travel_time);
-        self.paths[1].run_costs(&mut travel_time);
+        for path in 0..=1 {
+            for day in 0..5 {
+                self.paths[path][day].run_costs(&mut travel_time);
+            }
+        }
 
         println!("Travel time: {}", travel_time);
         let mut penalty: u64 = 0;
@@ -152,8 +156,11 @@ impl WagonPath {
 impl From<&Solution> for String {
     fn from(value: &Solution) -> Self {
         let mut builder = String::new();
-        value.paths[0].write_route(1, &mut builder);
-        value.paths[1].write_route(2, &mut builder);
+        for path in 0..=1 {
+            for day in 0..5 {
+                value.paths[path][day].write_route((path + 1) as u8, day, &mut builder);
+            }
+        }
         builder
     }
 }
