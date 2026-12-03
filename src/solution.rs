@@ -11,11 +11,6 @@ pub struct Solution {
     pub availability: [Availability; ORDER_COUNT],
 }
 
-#[derive(Default)]
-pub struct WagonPath {
-    pub routes: [Vec<usize>; 5],
-}
-
 impl Solution {
     pub fn new_empty() -> Self {
         let availability = Availability::make_availabilities();
@@ -62,94 +57,6 @@ impl Solution {
         println!("unserviced: {}", unserviced);
         println!("Penalty: {}", penalty);
         self.cost = travel_time + penalty;
-    }
-}
-
-impl WagonPath {
-    pub fn run_costs(&self, travel_time: &mut u64) {
-        for day in 0..5 {
-            let route = &self.routes[day];
-            let mut last_loc = 287;
-            for idx in route.iter().skip(1) {
-                let order = get_order(*idx);
-                let travel_cost = get_dist(last_loc, order.location);
-                let total_cost = (travel_cost + order.time) as u64;
-                *travel_time += total_cost;
-                last_loc = order.location;
-            }
-        }
-    }
-
-    pub fn new_empty() -> Self {
-        let mut routes: [Vec<usize>; 5] = Default::default();
-
-        for route in &mut routes {
-            route.push(0);
-            route.push(0);
-        }
-
-        Self { routes }
-    }
-
-    pub fn random(availability: &mut [Availability; ORDER_COUNT]) -> Self {
-        let mut routes: [Vec<usize>; 5] = Default::default();
-
-        for day in 0..5 {
-            routes[day].push(0);
-            let mut budget = 41400;
-            let mut room: u32 = 100_000;
-            let mut last_loc = 287;
-
-            loop {
-                let mut idx = fastrand::usize(0..ORDER_COUNT);
-                let mut order = get_order(idx);
-                while !availability[idx].is_day_available(order, day) {
-                    idx = fastrand::usize(0..ORDER_COUNT);
-                    order = get_order(idx);
-                }
-                let travel_cost = get_dist(last_loc, order.location);
-                let total_cost = (travel_cost + order.time) as u32;
-                let to_base_cost = get_dist(order.location, Order::dump().location) as u32;
-
-                if budget < total_cost + to_base_cost {
-                    break;
-                }
-                if room < (order.containers as u16 * order.volume) as u32 {
-                    budget -= get_dist(last_loc, 0) as u32;
-                    if budget > 30 * 60 {
-                        routes[day].push(0);
-                        room = 100_000;
-                        budget -= 30 * 60;
-                    } else {
-                        break;
-                    }
-                } else {
-                    budget -= total_cost;
-                    room -= (order.containers as u16 * order.volume) as u32;
-                    last_loc = order.location;
-                    routes[day].push(idx);
-                    availability[idx].mark_day(order, day);
-                }
-            }
-
-            routes[day].push(0);
-        }
-
-        Self { routes }
-    }
-
-    pub fn write_route(&self, wagon_id: u8, builder: &mut String) {
-        for day in 0..5 {
-            for (i, node) in self.routes[day].iter().enumerate().skip(1) {
-                builder.push_str(&format!(
-                    "{};{};{};{}\n",
-                    wagon_id,
-                    day + 1,
-                    i,
-                    get_order(*node).id
-                ));
-            }
-        }
     }
 }
 

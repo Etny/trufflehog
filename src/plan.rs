@@ -1,4 +1,4 @@
-use std::default;
+use std::{char::MAX, default};
 
 use crate::data::{self, ORDER_COUNT, Order, get_dist, get_order};
 
@@ -98,57 +98,92 @@ impl Default for Availability {
 pub type Plan = [Route; 5];
 
 pub fn empty_plan() -> Plan {
-    std::array::from_fn(|_| {
-        let mut route: Route = Default::default();
-        route.push(0);
-        route.push(0);
-        route
-    })
+    std::array::from_fn(|_| Route::empty())
 }
 
 pub fn random_plan(availability: &mut [Availability; ORDER_COUNT]) -> Plan {
     std::array::from_fn(|day| Route::random(availability, day))
 }
 
-const MAX_STOPS: usize = 200;
+pub const MAX_STOPS: usize = 200;
+pub const MAX_LOAD: i32 = 100_000;
+pub const MAX_TIME: i32 = 3600 * 12;
+pub const MAX_TRIPS: usize = 4;
 
-#[derive(Clone)]
 pub struct Route {
-    stops: [usize; MAX_STOPS],
-    loads: [usize; MAX_STOPS],
-    // Points to the first EMPTY slot in the list
-    stops_cursor: usize,
-    pub time_budget: i32,
+    trips: [Trip; MAX_TRIPS],
+    time_budget: i32,
 }
 
 impl Route {
+    pub fn write_route(&self, wagon_id: u8, day: usize, builder: &mut String) {
+        let all_empty = self.trips.iter().all(|t| t.len() <= 2);
+        let mut count = 1;
+        for trip in &self.trips {
+            trip.write_trip(wagon_id, day, count == 1 && all_empty, &mut count, builder);
+        }
+    }
+
+    pub fn empty() -> Self {
+        Self {
+            trips: std::array::from_fn(|_| Default::default()),
+            time_budget: MAX_TIME,
+        }
+    }
+
+    pub fn random(availability: &mut [Availability; ORDER_COUNT], day: usize) -> Self {
+        let mut time_budget = MAX_TIME;
+
+        let trips = std::array::from_fn(|_| Trip::random(availability, &mut time_budget, day));
+        Self { trips, time_budget }
+    }
+
+    pub fn run_costs(&self, travel_time: &mut u64) {
+        let all_empty = self.trips.iter().all(|t| t.len() <= 2);
+        for (i, trip) in self.trips.iter().enumerate() {
+            if (all_empty && i == 0) || trip.len() > 2 {
+                trip.run_costs(travel_time);
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Trip {
+    stops: [usize; MAX_STOPS],
+    // Points to the first EMPTY slot in the list
+    cursor: usize,
+    pub load_budget: i32,
+}
+
+impl Trip {
     pub fn len(&self) -> usize {
-        self.stops_cursor
+        self.cursor
     }
 
     pub fn middle_len(&self) -> usize {
-        self.stops_cursor - 2 // We ignore the first and last stop at the dump
+        self.cursor - 2 // We ignore the first and last stop at the dump
     }
 
     pub fn push(&mut self, val: usize) {
-        self.stops[self.stops_cursor] = val;
-        self.stops_cursor += 1;
+        self.stops[self.cursor] = val;
+        self.cursor += 1;
 
         #[cfg(debug_assertions)]
-        if self.stops_cursor >= MAX_STOPS {
+        if self.cursor >= MAX_STOPS {
             panic!("We exceeded max stops!!")
         }
     }
 
     pub fn insert(&mut self, at: usize, val: usize) {
         #[cfg(debug_assertions)]
-        if at >= self.stops_cursor {
+        if at >= self.cursor {
             panic!(
                 "Tried to insert {} at {} with length {}",
-                val, at, self.stops_cursor
+                val, at, self.cursor
             );
         }
-        let mut cursor = self.stops_cursor;
+        let mut cursor = self.cursor;
 
         while cursor > at {
             self.stops[cursor] = self.stops[cursor - 1];
@@ -156,93 +191,93 @@ impl Route {
         }
 
         self.stops[at] = val;
-        self.stops_cursor += 1;
+        self.cursor += 1;
 
         #[cfg(debug_assertions)]
-        if self.stops_cursor >= MAX_STOPS {
+        if self.cursor >= MAX_STOPS {
             panic!("We exceeded max stops!!")
         }
     }
 
     pub fn remove(&mut self, at: usize) {
         #[cfg(debug_assertions)]
-        if at >= self.stops_cursor {
-            panic!(
-                "Tried to remove at {} with length {}",
-                at, self.stops_cursor
-            );
+        if at >= self.cursor {
+            panic!("Tried to remove at {} with length {}", at, self.cursor);
         }
 
         let mut cursor = at;
 
-        while at < self.stops_cursor - 1 {
+        while at < self.cursor - 1 {
             self.stops[cursor] = self.stops[cursor + 1];
             cursor += 1;
         }
 
-        self.stops_cursor -= 1;
+        self.cursor -= 1;
     }
 
-    pub fn random(availability: &mut [Availability; ORDER_COUNT], day: usize) -> Self {
+    pub fn random(
+        availability: &mut [Availability; ORDER_COUNT],
+        time_budget: &mut i32,
+        day: usize,
+    ) -> Self {
+        if *time_budget <= 30 * 60 {
+            return Default::default();
+        }
+        *time_budget -= 30 * 60;
         let mut route: Vec<usize> = vec![];
 
-        let mut budget: i32 = 41400;
         route.push(0);
-        let mut room: u32 = 100_000;
+        let mut room: i32 = 100_000;
         let mut last_loc = 287;
 
         loop {
-            let mut idx = fastrand::usize(0..ORDER_COUNT);
+            let mut idx = fastrand::usize(1..ORDER_COUNT);
             let mut order = get_order(idx);
             while !availability[idx].is_day_available(order, day) {
-                idx = fastrand::usize(0..ORDER_COUNT);
+                idx = fastrand::usize(1..ORDER_COUNT);
                 order = get_order(idx);
             }
             let travel_cost = get_dist(last_loc, order.location);
             let total_cost = (travel_cost + order.time) as i32;
             let to_base_cost = get_dist(order.location, Order::dump().location) as i32;
 
-            if budget < total_cost + to_base_cost {
+            if *time_budget < total_cost + to_base_cost {
                 break;
             }
-            if room < (order.containers as u16 * order.volume) as u32 {
-                budget -= get_dist(last_loc, 0) as i32;
-                if budget > 30 * 60 {
-                    route.push(0);
-                    room = 100_000;
-                    budget -= 30 * 60;
-                } else {
-                    break;
-                }
-            } else {
-                budget -= total_cost;
-                room -= (order.containers as u16 * order.volume) as u32;
+            if room < (order.containers as u16 * order.volume) as i32 {
+                *time_budget -= get_dist(last_loc, 0) as i32;
+                break;
+            } else if *time_budget >= total_cost + to_base_cost {
+                *time_budget -= total_cost;
+                room -= (order.containers as u16 * order.volume) as i32;
                 last_loc = order.location;
                 route.push(idx);
                 availability[idx].mark_day(order, day);
+            } else {
+                break;
             }
         }
 
-        if *route.last().unwrap() != 0 {
-            route.push(0);
-        } else {
-            budget += 30 * 60;
+        if *route.last().unwrap() == 0 {
+            *time_budget += 30 * 60;
+            return Default::default();
         }
+        *time_budget -= get_dist(last_loc, Order::dump().location) as i32;
+        route.push(0);
 
         let mut stops = [0; MAX_STOPS];
         stops[0..route.len()].clone_from_slice(&route);
 
         Self {
             stops,
-            stops_cursor: route.len(),
-            time_budget: budget,
-            loads: [0; MAX_STOPS],
+            cursor: route.len(),
+            load_budget: room,
         }
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
         let mut last_loc = 287;
-        for idx in 1..self.stops_cursor {
+        for idx in 1..self.cursor {
             let order_idx = self.stops[idx];
             let order = get_order(order_idx);
             let travel_cost = get_dist(last_loc, order.location);
@@ -252,26 +287,36 @@ impl Route {
         }
     }
 
-    pub fn write_route(&self, wagon_id: u8, day: usize, builder: &mut String) {
-        for i in 1..self.stops_cursor {
+    pub fn write_trip(
+        &self,
+        wagon_id: u8,
+        day: usize,
+        overwrite_empty: bool,
+        count: &mut usize,
+        builder: &mut String,
+    ) {
+        if !overwrite_empty && self.len() <= 2 {
+            return;
+        }
+        for idx in &self.stops[1..self.cursor] {
             builder.push_str(&format!(
                 "{};{};{};{}\n",
                 wagon_id,
                 day + 1,
-                i,
-                get_order(self.stops[i]).id
+                count,
+                get_order(*idx).id
             ));
+            *count += 1;
         }
     }
 }
 
-impl Default for Route {
+impl Default for Trip {
     fn default() -> Self {
         Self {
             stops: [0; MAX_STOPS],
-            loads: [0; MAX_STOPS],
-            stops_cursor: 0,
-            time_budget: 3600 * 12 - (30 * 60),
+            cursor: 2,
+            load_budget: MAX_LOAD,
         }
     }
 }
