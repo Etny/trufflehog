@@ -41,7 +41,7 @@ impl Solution {
             }
         }
 
-        println!("Travel time: {}", travel_time);
+        // println!("Travel time: {}", travel_time);
         let mut penalty: u64 = 0;
 
         let mut unserviced = 0;
@@ -54,8 +54,8 @@ impl Solution {
             }
         }
 
-        println!("unserviced: {}", unserviced);
-        println!("Penalty: {}", penalty);
+        // println!("unserviced: {}", unserviced);
+        // println!("Penalty: {}", penalty);
         self.cost = travel_time + penalty;
     }
 }

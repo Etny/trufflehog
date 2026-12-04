@@ -17,7 +17,7 @@ impl Availability {
         #[cfg(debug_assertions)]
         if !self.is_day_available(order, day) {
             panic!(
-                "Tried to mark day {} for order {:?}, with availability {}",
+                "Tried to mark day {} for order {:?}, with availability {:b}",
                 day, order, self.available
             );
         }
@@ -49,7 +49,7 @@ impl Availability {
         }
     }
 
-    pub fn unmark_day(&mut self, order: &Order, day: u8) {
+    pub fn unmark_day(&mut self, order: &Order, day: usize) {
         self.available |= 1 << day;
         self.visits &= !(1 << day);
 
@@ -111,8 +111,8 @@ pub const MAX_TIME: i32 = 3600 * 12;
 pub const MAX_TRIPS: usize = 4;
 
 pub struct Route {
-    trips: [Trip; MAX_TRIPS],
-    time_budget: i32,
+    pub trips: [Trip; MAX_TRIPS],
+    pub time_budget: i32,
 }
 
 impl Route {
@@ -139,9 +139,9 @@ impl Route {
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
-        let all_empty = self.trips.iter().all(|t| t.len() <= 2);
+        //let all_empty = self.trips.iter().all(|t| t.len() <= 2);
         for (i, trip) in self.trips.iter().enumerate() {
-            if (all_empty && i == 0) || trip.len() > 2 {
+            if trip.len() > 2 {
                 trip.run_costs(travel_time);
             }
         }
@@ -150,7 +150,7 @@ impl Route {
 
 #[derive(Clone)]
 pub struct Trip {
-    stops: [usize; MAX_STOPS],
+    pub stops: [usize; MAX_STOPS],
     // Points to the first EMPTY slot in the list
     cursor: usize,
     pub load_budget: i32,
@@ -207,7 +207,7 @@ impl Trip {
 
         let mut cursor = at;
 
-        while at < self.cursor - 1 {
+        while cursor < self.cursor - 1 {
             self.stops[cursor] = self.stops[cursor + 1];
             cursor += 1;
         }

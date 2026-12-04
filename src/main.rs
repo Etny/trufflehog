@@ -21,13 +21,13 @@ fn main() -> Result<()> {
     data::load_distances()?;
     data::load_orders()?;
 
-    //let mut solver = Solver::new();
-    //solver.solve();
-    //let solution = solver.solve();
-    let mut solution = Solution::random();
+    let mut solver = Solver::new();
+    // solver.solve();
+    let solution = solver.solve();
+    // let mut solution = Solution::random();
     // let mut solution = Solution::new_empty();
-    solution.calculate_score();
-    let text = String::from(&solution);
+    // solution.calculate_score();
+    let text = String::from(solution);
     std::fs::write("solution.txt", text)?;
 
     Ok(())
