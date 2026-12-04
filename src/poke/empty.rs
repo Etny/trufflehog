@@ -7,6 +7,7 @@ impl PokeStrategy for EmptyPoke {
     fn calc_costs(
         &self,
         _delta_time: &mut i64,
+        _delta_time_hidden: &mut i64,
         _delta_penalty: &mut i64,
         _delta_load: &mut i64,
         _path: usize,

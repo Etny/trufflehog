@@ -10,7 +10,11 @@ pub struct Availability {
 
 impl Availability {
     pub fn is_day_available(&self, order: &Order, day: usize) -> bool {
-        order.is_dump() || (self.available & (1 << day) != 0 && self.visit_count() < order.freq)
+        self.available & (1 << day) != 0 && self.visit_count() < order.freq
+    }
+
+    pub fn is_day_available_soft(&self, day: usize) -> bool {
+        self.available & (1 << day) != 0
     }
 
     pub fn mark_day(&mut self, order: &Order, day: usize) {
@@ -108,7 +112,7 @@ pub fn random_plan(availability: &mut [Availability; ORDER_COUNT]) -> Plan {
 pub const MAX_STOPS: usize = 200;
 pub const MAX_LOAD: i32 = 100_000;
 pub const MAX_TIME: i32 = 3600 * 12;
-pub const MAX_TRIPS: usize = 4;
+pub const MAX_TRIPS: usize = 3;
 
 pub struct Route {
     pub trips: [Trip; MAX_TRIPS],
@@ -116,6 +120,9 @@ pub struct Route {
 }
 
 impl Route {
+    pub fn is_feasible(&self) -> bool {
+        self.time_budget >= 0 && self.trips.iter().all(|t| t.load_budget >= 0)
+    }
     pub fn write_route(&self, wagon_id: u8, day: usize, builder: &mut String) {
         let all_empty = self.trips.iter().all(|t| t.len() <= 2);
         let mut count = 1;
@@ -139,7 +146,6 @@ impl Route {
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
-        //let all_empty = self.trips.iter().all(|t| t.len() <= 2);
         for (i, trip) in self.trips.iter().enumerate() {
             if trip.len() > 2 {
                 trip.run_costs(travel_time);

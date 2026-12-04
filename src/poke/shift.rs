@@ -14,17 +14,17 @@ pub struct ShiftPoke {
 }
 
 impl MakeStrategy for ShiftPoke {
-    fn make_strat(route: &Route, trip: usize) -> PokeStrat {
-        let len = route.trips[trip].middle_len();
-        if len <= 1 {
+    fn make_strat(path: usize, day: usize, trip: usize, sol: &Solution) -> PokeStrat {
+        let len = sol.paths[path][day].trips[trip].middle_len();
+        if len <= 4 {
             return PokeStrat::from(EmptyPoke);
         }
 
         let from = 1 + fastrand::usize(0..len);
-        let to = 1 + fastrand::usize(0..len);
+        let mut to = 1 + fastrand::usize(0..len - 2);
 
-        if from == to || from == to - 1 || to == from - 1 {
-            return PokeStrat::from(EmptyPoke);
+        if to >= from {
+            to += 2
         }
 
         PokeStrat::from(Self { from, to })
@@ -35,6 +35,7 @@ impl PokeStrategy for ShiftPoke {
     fn calc_costs(
         &self,
         delta_time: &mut i64,
+        _delta_time_hidden: &mut i64,
         _delta_penalty: &mut i64,
         _delta_load: &mut i64,
         path: usize,

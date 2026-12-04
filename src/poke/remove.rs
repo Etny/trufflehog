@@ -11,8 +11,8 @@ pub struct RemovePoke {
 }
 
 impl MakeStrategy for RemovePoke {
-    fn make_strat(route: &Route, trip: usize) -> PokeStrat {
-        let len = route.trips[trip].middle_len();
+    fn make_strat(path: usize, day: usize, trip: usize, sol: &Solution) -> PokeStrat {
+        let len = sol.paths[path][day].trips[trip].middle_len();
 
         if len == 0 {
             return PokeStrat::from(EmptyPoke);
@@ -28,6 +28,7 @@ impl PokeStrategy for RemovePoke {
     fn calc_costs(
         &self,
         delta_time: &mut i64,
+        delta_time_hidden: &mut i64,
         delta_penalty: &mut i64,
         delta_load: &mut i64,
         path: usize,
@@ -50,14 +51,17 @@ impl PokeStrategy for RemovePoke {
         *delta_time += get_dist(before_order.location, after_order.location) as i64;
 
         if len == 1 {
-            *delta_time -= Order::dump().time as i64;
+            *delta_time_hidden -= Order::dump().time as i64;
         }
 
         *delta_load -= (remove_order.volume * remove_order.containers as u16) as i64;
 
-        if sol.availability[remove_idx].visit_count() == remove_order.freq {
-            *delta_penalty += remove_order.penalty() as i64;
+        if sol.availability[remove_idx].visit_count() <= remove_order.freq {
+            *delta_penalty += (remove_order.penalty() as i64 / remove_order.freq as i64);
         }
+        // if sol.availability[remove_idx].visit_count() == remove_order.freq {
+        //     *delta_penalty += remove_order.penalty() as i64;
+        // }
     }
 
     fn apply(&self, path: usize, day: usize, trip: usize, sol: &mut Solution) {

@@ -13,17 +13,25 @@ impl Solver {
     pub fn new() -> Self {
         let mut sol = Solution::random();
         sol.calculate_score();
+
+        for _ in 0..1000 {
+            let mut new_sol = Solution::random();
+            new_sol.calculate_score();
+            if new_sol.cost < sol.cost {
+                sol = new_sol;
+            }
+        }
         Self {
             sol,
             temp: START_TEMP,
         }
     }
 
-    pub fn solve(&mut self) -> &Solution {
-        const SPRINT_ITERS: usize = 100_000_000;
+    pub fn solve(mut self) -> Solution {
+        const SPRINT_ITERS: usize = 10_000_000;
         // const TEMP_DROP: f32 = 0.01;
-        const TEMP_STEP_COUNT: usize = 100;
-        const TEMP_STEP: f32 = 5.0 / TEMP_STEP_COUNT as f32;
+        const TEMP_STEP_COUNT: usize = 6000;
+        const TEMP_STEP: f32 = 7.0 / TEMP_STEP_COUNT as f32;
 
         let mut iters: u64 = 0;
         let mut now = Instant::now();
@@ -48,61 +56,98 @@ impl Solver {
         //     costs.iter().copied().reduce(f64::max).unwrap()
         // );
         // println!("k: {}", k);
-        //
 
+        let mut avg_delta = 0;
+        {
+            let mut i = 0;
+            while i < 1_000_000 {
+                i += 1;
+                let poke = Poke::generate(&self.sol);
+                if poke.feasible_strict(&self.sol) && poke.delta_cost() > 0 {
+                    avg_delta += poke.delta_cost();
+                    i += 1;
+                }
+            }
+        }
+        let avg_delta_f = avg_delta as f32 / 1_000_000.0;
+
+        let T0 = -(avg_delta_f) / f32::ln(0.8);
+        println!("T0: {}, avg_delta {}", T0, avg_delta_f);
+
+        println!("Starting with {}", self.sol.cost);
         let mut temp_progress = 0.0;
-        while temp_progress < 5.0 {
-            self.temp = f32::exp(-temp_progress);
+        let mut feasible = 0;
+        while temp_progress < 7.0 {
+            self.temp = T0 * f32::exp(-temp_progress);
             for _ in 0..SPRINT_ITERS {
                 let poke = Poke::generate(&self.sol);
 
-                if poke.feasible(&self.sol) && self.accept_poke(poke.delta_cost()) {
+                if poke.feasible_strict(&self.sol) && self.accept_poke(poke.delta_cost()) {
+                    // feasible += 1;
                     poke.apply(&mut self.sol);
                 }
-
-                iters += 1;
-
+                // iters += 1;
                 // self.sol.calculate_score();
             }
-            println!(
-                "{} iters in {}s, temp {}, cost {}",
-                iters,
-                now.elapsed().as_secs_f32(),
-                self.temp,
-                self.sol.cost
-            );
-            now = Instant::now();
-            iters = 0;
+            // println!(
+            //     "{} iters in {}s, temp {}, cost {}, {} feasible",
+            //     iters,
+            //     now.elapsed().as_secs_f32(),
+            //     1.0 - temp_progress / 7.0,
+            //     self.sol.cost,
+            //     feasible
+            // );
+            // now = Instant::now();
+            // iters = 0;
+            // feasible = 0;
             temp_progress += TEMP_STEP;
             // self.temp -= TEMP_DROP;
         }
 
-        for i in 0..10 {
+        for i in 0..20 {
             for _ in 0..SPRINT_ITERS {
                 let poke = Poke::generate(&self.sol);
 
-                if poke.feasible(&self.sol) && poke.delta_cost() < 0 {
+                if poke.feasible_strict(&self.sol) && poke.delta_cost() < 0 {
                     poke.apply(&mut self.sol);
                 }
 
-                iters += 1;
+                // iters += 1;
             }
-            println!(
-                "{} iters in {}s, cleanup {}/100, cost {}",
-                iters,
-                now.elapsed().as_secs_f32(),
-                i,
-                self.sol.cost
-            );
-            now = Instant::now();
-            iters = 0;
+            // println!(
+            //     "{} iters in {}s, cleanup {}/20, cost {}",
+            //     iters,
+            //     now.elapsed().as_secs_f32(),
+            //     i,
+            //     self.sol.cost
+            // );
+            // now = Instant::now();
+            // iters = 0;
         }
 
-        &self.sol
+        let mut tries = 0;
+        while tries < 1_000_000_000
+            && self
+                .sol
+                .paths
+                .iter()
+                .any(|p| p.iter().any(|r| !r.is_feasible()))
+        {
+            tries += 1;
+            let poke = Poke::remove_poke(&self.sol);
+            poke.apply(&mut self.sol);
+        }
+
+        if tries == 1_000_000_000 {
+            println!("WARNING!! Failed to find feasible solution, returning random");
+            return Solution::random();
+        }
+
+        self.sol
     }
 
     fn accept_poke(&self, delta: i64) -> bool {
-        fastrand::f32() <= f32::exp(-(delta as f32 / 2500.0) / self.temp)
+        delta < 0 || fastrand::f32() <= f32::exp(-(delta as f32) / (self.temp))
         //delta < 0 || fastrand::f32() >= f32::exp(-(delta as f32 * 0.003) / self.temp)
     }
 }
