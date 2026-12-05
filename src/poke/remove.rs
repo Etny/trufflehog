@@ -1,72 +1,77 @@
 use crate::{
     data::{Order, get_dist, get_order},
-    plan::Route,
-    poke::{MakeStrategy, PokeStrat, PokeStrategy, empty::EmptyPoke},
+    poke::{MakeStrategy, PokeStrategy},
     solution::Solution,
 };
 
 #[derive(Debug)]
 pub struct RemovePoke {
-    when: usize,
+    idx: usize,
+    dts: [i64; 4],
 }
 
 impl MakeStrategy for RemovePoke {
-    fn make_strat(path: usize, day: usize, trip: usize, sol: &Solution) -> PokeStrat {
-        let len = sol.paths[path][day].trips[trip].middle_len();
+    fn make_strat(
+        sol: &crate::solution::Solution,
+        rng: &mut fastrand::Rng,
+        costs: &mut super::PokeCosts,
+    ) -> super::PokeStrat {
+        let idx = sol.availability.random_visited(rng).unwrap();
+        let order = get_order(idx);
 
-        if len == 0 {
-            return PokeStrat::from(EmptyPoke);
+        let visits = sol.availability.get_visits(idx);
+        let mut dts = [0; 4];
+
+        for v in 0..order.freq as usize {
+            let visit = &visits[v];
+
+            let trip = &sol[&visit.0];
+
+            let before = get_order(trip.stops[visit.1 - 1]);
+            let after = get_order(trip.stops[visit.1 + 1]);
+
+            let mut dt = 0;
+
+            if trip.len() <= 3 {
+                dt -= Order::dump().time as i64;
+            }
+
+            dt -= get_dist(before.location, order.location) as i64;
+            dt -= get_dist(order.location, after.location) as i64;
+            dt += get_dist(before.location, after.location) as i64;
+
+            dt -= order.time as i64;
+            costs.delta_load -= (order.volume * order.containers as u16) as i64;
+
+            dts[v] = dt;
+            costs.delta_time += dt;
         }
 
-        let when = 1 + fastrand::usize(0..len);
+        costs.delta_penalty += order.penalty() as i64;
 
-        PokeStrat::from(Self { when })
+        super::PokeStrat::from(Self { idx, dts })
     }
 }
 
 impl PokeStrategy for RemovePoke {
-    fn calc_costs(
-        &self,
-        delta_time: &mut i64,
-        delta_time_hidden: &mut i64,
-        delta_penalty: &mut i64,
-        delta_load: &mut i64,
-        path: usize,
-        day: usize,
-        trip: usize,
-        sol: &Solution,
-    ) {
-        let trip = &sol.paths[path][day].trips[trip];
-        let len = trip.middle_len();
-        let stops = trip.stops;
-        let remove_idx = stops[self.when];
+    fn apply(&self, sol: &mut Solution) {
+        let order = get_order(self.idx);
 
-        let before_order = get_order(stops[self.when - 1]);
-        let remove_order = get_order(remove_idx);
-        let after_order = get_order(stops[self.when + 1]);
+        let visits = sol.availability.get_visits(self.idx);
 
-        *delta_time -= get_dist(before_order.location, remove_order.location) as i64;
-        *delta_time -= get_dist(remove_order.location, after_order.location) as i64;
-        *delta_time -= remove_order.time as i64;
-        *delta_time += get_dist(before_order.location, after_order.location) as i64;
+        for v in 0..order.freq as usize {
+            let (visit, spot) = &visits[v];
 
-        if len == 1 {
-            *delta_time_hidden -= Order::dump().time as i64;
+            sol.paths[visit.path][visit.day].trips[visit.trip].remove(
+                *spot,
+                &mut sol.availability,
+                visit,
+            );
+            sol.paths[visit.path][visit.day].trips[visit.trip].load_budget +=
+                (order.volume * order.containers as u16) as i32;
+            sol.paths[visit.path][visit.day].time_budget -= self.dts[v] as i32;
         }
 
-        *delta_load -= (remove_order.volume * remove_order.containers as u16) as i64;
-
-        if sol.availability[remove_idx].visit_count() <= remove_order.freq {
-            *delta_penalty += (remove_order.penalty() as i64 / remove_order.freq as i64);
-        }
-        // if sol.availability[remove_idx].visit_count() == remove_order.freq {
-        //     *delta_penalty += remove_order.penalty() as i64;
-        // }
-    }
-
-    fn apply(&self, path: usize, day: usize, trip: usize, sol: &mut Solution) {
-        let idx = sol.paths[path][day].trips[trip].stops[self.when];
-        sol.paths[path][day].trips[trip].remove(self.when);
-        sol.availability[idx].unmark_day(get_order(idx), day);
+        sol.availability.mark_unvisited(self.idx);
     }
 }

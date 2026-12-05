@@ -93,12 +93,6 @@ fn freq_from_str(s: &str) -> Result<u8> {
     }
 }
 
-// DONT FORGET: We are adding 18 so MILHEEZE has 0 time (instead of -0.18)
-fn parse_decimal(s: &str) -> Result<u16> {
-    let float_time: f32 = s.parse().unwrap();
-    return Ok((float_time * 60.0) as u16);
-}
-
 pub fn load_orders() -> Result<()> {
     let mut order_box = Box::new([Order::default(); ORDER_COUNT]);
 

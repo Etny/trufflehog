@@ -1,6 +1,10 @@
 use std::{char::MAX, default};
 
-use crate::data::{self, ORDER_COUNT, Order, get_dist, get_order};
+use crate::{
+    avail::OrderAvail,
+    data::{self, ORDER_COUNT, Order, get_dist, get_order},
+    solution::TripIndex,
+};
 
 #[derive(Clone, Copy)]
 pub struct Availability {
@@ -8,105 +12,10 @@ pub struct Availability {
     visits: u8,
 }
 
-impl Availability {
-    pub fn is_day_available(&self, order: &Order, day: usize) -> bool {
-        self.available & (1 << day) != 0 && self.visit_count() < order.freq
-    }
-
-    pub fn is_day_available_soft(&self, day: usize) -> bool {
-        self.available & (1 << day) != 0
-    }
-
-    pub fn mark_day(&mut self, order: &Order, day: usize) {
-        #[cfg(debug_assertions)]
-        if !self.is_day_available(order, day) {
-            panic!(
-                "Tried to mark day {} for order {:?}, with availability {:b}",
-                day, order, self.available
-            );
-        }
-
-        self.available &= !(1 << day);
-        self.visits |= 1 << day;
-
-        #[cfg(debug_assertions)]
-        if self.visit_count() > order.freq {
-            panic!(
-                "We visitited order {} {} times rather than {}!",
-                order.id,
-                self.visit_count(),
-                order.freq
-            );
-        }
-
-        if order.freq == 2 {
-            let counterpart = match day {
-                0 => 3,
-                1 => 4,
-                2 => panic!("We should not be marking wednesday for 2-day orders"),
-                3 => 0,
-                4 => 1,
-                _ => panic!("Invalid day"),
-            };
-
-            self.available &= 1 << counterpart
-        }
-    }
-
-    pub fn unmark_day(&mut self, order: &Order, day: usize) {
-        self.available |= 1 << day;
-        self.visits &= !(1 << day);
-
-        if order.freq == 2 && self.visit_count() == 0 {
-            self.available = Self::frequency_mask(order.freq);
-        }
-    }
-
-    pub fn visit_count(&self) -> u8 {
-        self.visits.count_ones() as u8
-    }
-
-    pub fn init(order: &Order) -> Self {
-        Self {
-            available: Self::frequency_mask(order.freq),
-            visits: 0,
-        }
-    }
-
-    pub fn make_availabilities() -> [Self; ORDER_COUNT] {
-        let mut avail = [Default::default(); ORDER_COUNT];
-        for idx in 0..ORDER_COUNT {
-            avail[idx] = Self::init(get_order(idx))
-        }
-        avail
-    }
-
-    fn frequency_mask(freq: u8) -> u8 {
-        match freq {
-            2 => 0b00011011,
-            3 => 0b00010101,
-            _ => 0b00011111,
-        }
-    }
-}
-
-impl Default for Availability {
-    fn default() -> Self {
-        Self {
-            available: 0b00011111,
-            visits: 0,
-        }
-    }
-}
-
 pub type Plan = [Route; 5];
 
 pub fn empty_plan() -> Plan {
     std::array::from_fn(|_| Route::empty())
-}
-
-pub fn random_plan(availability: &mut [Availability; ORDER_COUNT]) -> Plan {
-    std::array::from_fn(|day| Route::random(availability, day))
 }
 
 pub const MAX_STOPS: usize = 200;
@@ -136,13 +45,6 @@ impl Route {
             trips: std::array::from_fn(|_| Default::default()),
             time_budget: MAX_TIME,
         }
-    }
-
-    pub fn random(availability: &mut [Availability; ORDER_COUNT], day: usize) -> Self {
-        let mut time_budget = MAX_TIME;
-
-        let trips = std::array::from_fn(|_| Trip::random(availability, &mut time_budget, day));
-        Self { trips, time_budget }
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
@@ -181,7 +83,7 @@ impl Trip {
         }
     }
 
-    pub fn insert(&mut self, at: usize, val: usize) {
+    pub fn insert(&mut self, at: usize, val: usize, avail: &mut OrderAvail, fuck: &TripIndex) {
         #[cfg(debug_assertions)]
         if at >= self.cursor {
             panic!(
@@ -193,6 +95,7 @@ impl Trip {
 
         while cursor > at {
             self.stops[cursor] = self.stops[cursor - 1];
+            avail.shift_visit_time(self.stops[cursor], 1, fuck);
             cursor -= 1;
         }
 
@@ -205,7 +108,7 @@ impl Trip {
         }
     }
 
-    pub fn remove(&mut self, at: usize) {
+    pub fn remove(&mut self, at: usize, avail: &mut OrderAvail, fuck: &TripIndex) {
         #[cfg(debug_assertions)]
         if at >= self.cursor {
             panic!("Tried to remove at {} with length {}", at, self.cursor);
@@ -215,70 +118,11 @@ impl Trip {
 
         while cursor < self.cursor - 1 {
             self.stops[cursor] = self.stops[cursor + 1];
+            avail.shift_visit_time(self.stops[cursor], -1, fuck);
             cursor += 1;
         }
 
         self.cursor -= 1;
-    }
-
-    pub fn random(
-        availability: &mut [Availability; ORDER_COUNT],
-        time_budget: &mut i32,
-        day: usize,
-    ) -> Self {
-        if *time_budget <= 30 * 60 {
-            return Default::default();
-        }
-        *time_budget -= 30 * 60;
-        let mut route: Vec<usize> = vec![];
-
-        route.push(0);
-        let mut room: i32 = 100_000;
-        let mut last_loc = 287;
-
-        loop {
-            let mut idx = fastrand::usize(1..ORDER_COUNT);
-            let mut order = get_order(idx);
-            while !availability[idx].is_day_available(order, day) {
-                idx = fastrand::usize(1..ORDER_COUNT);
-                order = get_order(idx);
-            }
-            let travel_cost = get_dist(last_loc, order.location);
-            let total_cost = (travel_cost + order.time) as i32;
-            let to_base_cost = get_dist(order.location, Order::dump().location) as i32;
-
-            if *time_budget < total_cost + to_base_cost {
-                break;
-            }
-            if room < (order.containers as u16 * order.volume) as i32 {
-                *time_budget -= get_dist(last_loc, 0) as i32;
-                break;
-            } else if *time_budget >= total_cost + to_base_cost {
-                *time_budget -= total_cost;
-                room -= (order.containers as u16 * order.volume) as i32;
-                last_loc = order.location;
-                route.push(idx);
-                availability[idx].mark_day(order, day);
-            } else {
-                break;
-            }
-        }
-
-        if *route.last().unwrap() == 0 {
-            *time_budget += 30 * 60;
-            return Default::default();
-        }
-        *time_budget -= get_dist(last_loc, Order::dump().location) as i32;
-        route.push(0);
-
-        let mut stops = [0; MAX_STOPS];
-        stops[0..route.len()].clone_from_slice(&route);
-
-        Self {
-            stops,
-            cursor: route.len(),
-            load_budget: room,
-        }
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {

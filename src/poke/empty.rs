@@ -1,30 +1,24 @@
-use crate::{poke::PokeStrategy, solution::Solution};
+use crate::{
+    poke::{MakeStrategy, PokeStrategy},
+    solution::Solution,
+};
 
 #[derive(Debug)]
 pub struct EmptyPoke;
 
+impl MakeStrategy for EmptyPoke {
+    fn make_strat(
+        _sol: &crate::solution::Solution,
+        _rng: &mut fastrand::Rng,
+        _costs: &mut super::PokeCosts,
+    ) -> super::PokeStrat {
+        super::PokeStrat::from(Self)
+    }
+}
+
 impl PokeStrategy for EmptyPoke {
-    fn calc_costs(
-        &self,
-        _delta_time: &mut i64,
-        _delta_time_hidden: &mut i64,
-        _delta_penalty: &mut i64,
-        _delta_load: &mut i64,
-        _path: usize,
-        _day: usize,
-        _trip: usize,
-        _sol: &Solution,
-    ) {
-    }
-
-    fn apply(&self, _path: usize, _day: usize, _trip: usize, _sol: &mut Solution) {
-        #[cfg(debug_assertions)]
-        {
-            panic!("We should not be applying an empty poke!!!");
-        }
-    }
-
-    fn feasible(&self, _path: usize, _day: usize, _trip: usize, _sol: &Solution) -> bool {
+    fn apply(&self, _sol: &mut Solution) {}
+    fn feasible(&self, _sol: &crate::solution::Solution) -> bool {
         false
     }
 }

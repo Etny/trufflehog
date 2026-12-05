@@ -30,11 +30,12 @@ impl Solver {
     pub fn solve(mut self) -> Solution {
         const SPRINT_ITERS: usize = 10_000_000;
         // const TEMP_DROP: f32 = 0.01;
-        const TEMP_STEP_COUNT: usize = 6000;
+        const TEMP_STEP_COUNT: usize = 300;
         const TEMP_STEP: f32 = 7.0 / TEMP_STEP_COUNT as f32;
 
         let mut iters: u64 = 0;
         let mut now = Instant::now();
+        let mut rng = fastrand::Rng::default();
 
         // First, we must find our constant K
         // let mut costs = Vec::with_capacity(10_000);
@@ -62,8 +63,8 @@ impl Solver {
             let mut i = 0;
             while i < 1_000_000 {
                 i += 1;
-                let poke = Poke::generate(&self.sol);
-                if poke.feasible_strict(&self.sol) && poke.delta_cost() > 0 {
+                let poke = Poke::generate(&self.sol, &mut rng);
+                if poke.feasible(&self.sol) && poke.delta_cost() > 0 {
                     avg_delta += poke.delta_cost();
                     i += 1;
                 }
@@ -80,9 +81,9 @@ impl Solver {
         while temp_progress < 7.0 {
             self.temp = T0 * f32::exp(-temp_progress);
             for _ in 0..SPRINT_ITERS {
-                let poke = Poke::generate(&self.sol);
+                let poke = Poke::generate(&self.sol, &mut rng);
 
-                if poke.feasible_strict(&self.sol) && self.accept_poke(poke.delta_cost()) {
+                if poke.feasible(&self.sol) && self.accept_poke(poke.delta_cost()) {
                     // feasible += 1;
                     poke.apply(&mut self.sol);
                 }
@@ -104,44 +105,44 @@ impl Solver {
             // self.temp -= TEMP_DROP;
         }
 
-        for i in 0..20 {
-            for _ in 0..SPRINT_ITERS {
-                let poke = Poke::generate(&self.sol);
-
-                if poke.feasible_strict(&self.sol) && poke.delta_cost() < 0 {
-                    poke.apply(&mut self.sol);
-                }
-
-                // iters += 1;
-            }
-            // println!(
-            //     "{} iters in {}s, cleanup {}/20, cost {}",
-            //     iters,
-            //     now.elapsed().as_secs_f32(),
-            //     i,
-            //     self.sol.cost
-            // );
-            // now = Instant::now();
-            // iters = 0;
-        }
-
-        let mut tries = 0;
-        while tries < 1_000_000_000
-            && self
-                .sol
-                .paths
-                .iter()
-                .any(|p| p.iter().any(|r| !r.is_feasible()))
-        {
-            tries += 1;
-            let poke = Poke::remove_poke(&self.sol);
-            poke.apply(&mut self.sol);
-        }
-
-        if tries == 1_000_000_000 {
-            println!("WARNING!! Failed to find feasible solution, returning random");
-            return Solution::random();
-        }
+        // for i in 0..20 {
+        //     for _ in 0..SPRINT_ITERS {
+        //         let poke = Poke::generate(&self.sol);
+        //
+        //         if poke.feasible_strict(&self.sol) && poke.delta_cost() < 0 {
+        //             poke.apply(&mut self.sol);
+        //         }
+        //
+        //         // iters += 1;
+        //     }
+        //     // println!(
+        //     //     "{} iters in {}s, cleanup {}/20, cost {}",
+        //     //     iters,
+        //     //     now.elapsed().as_secs_f32(),
+        //     //     i,
+        //     //     self.sol.cost
+        //     // );
+        //     // now = Instant::now();
+        //     // iters = 0;
+        // }
+        //
+        // let mut tries = 0;
+        // while tries < 1_000_000_000
+        //     && self
+        //         .sol
+        //         .paths
+        //         .iter()
+        //         .any(|p| p.iter().any(|r| !r.is_feasible()))
+        // {
+        //     tries += 1;
+        //     let poke = Poke::remove_poke(&self.sol);
+        //     poke.apply(&mut self.sol);
+        // }
+        //
+        // if tries == 1_000_000_000 {
+        //     println!("WARNING!! Failed to find feasible solution, returning random");
+        //     return Solution::random();
+        // }
 
         self.sol
     }
