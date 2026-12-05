@@ -134,11 +134,11 @@ impl PokeStrategy for ReinsertPoke {
         let order = get_order(self.idx);
         let load_cost = (order.volume * order.containers as u16) as i32;
 
-        sol.paths[self.visit.0.path][self.visit.0.day].time_budget += self.source_dt;
+        sol.paths[self.visit.0.path][self.visit.0.day].time_budget -= self.source_dt;
         sol.paths[self.visit.0.path][self.visit.0.day].trips[self.visit.0.trip].load_budget +=
             load_cost;
 
-        sol.paths[self.to.0.path][self.to.0.day].time_budget += self.dest_dt;
+        sol.paths[self.to.0.path][self.to.0.day].time_budget -= self.dest_dt;
         sol.paths[self.to.0.path][self.to.0.day].trips[self.to.0.trip].load_budget -= load_cost;
 
         sol.paths[self.visit.0.path][self.visit.0.day].trips[self.visit.0.trip].remove(

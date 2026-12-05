@@ -22,14 +22,14 @@ fn main() -> Result<()> {
     data::load_distances()?;
     data::load_orders()?;
 
-    // let solutions: Vec<Solution> = rayon::broadcast(|ctx| Solver::new().solve());
-    // let solution = solutions.iter().min_by_key(|s| s.cost).unwrap();
-    let solution = Solver::new().solve();
+    let solutions: Vec<Solution> = rayon::broadcast(|ctx| Solver::new().solve());
+    let solution = solutions.iter().min_by_key(|s| s.cost).unwrap();
+    // let solution = Solver::new().solve();
     //
     // let mut solution = Solution::random();
     // let mut solution = Solution::new_empty();
     // solution.calculate_score();
-    let text = String::from(&solution);
+    let text = String::from(solution);
     std::fs::write("solution.txt", text)?;
 
     Ok(())

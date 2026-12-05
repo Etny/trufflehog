@@ -30,7 +30,7 @@ impl Solver {
     pub fn solve(mut self) -> Solution {
         const SPRINT_ITERS: usize = 10_000_000;
         // const TEMP_DROP: f32 = 0.01;
-        const TEMP_STEP_COUNT: usize = 300;
+        const TEMP_STEP_COUNT: usize = 100;
         const TEMP_STEP: f32 = 7.0 / TEMP_STEP_COUNT as f32;
 
         let mut iters: u64 = 0;

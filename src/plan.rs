@@ -21,7 +21,7 @@ pub fn empty_plan() -> Plan {
 pub const MAX_STOPS: usize = 200;
 pub const MAX_LOAD: i32 = 100_000;
 pub const MAX_TIME: i32 = 3600 * 12;
-pub const MAX_TRIPS: usize = 3;
+pub const MAX_TRIPS: usize = 2;
 
 pub struct Route {
     pub trips: [Trip; MAX_TRIPS],
