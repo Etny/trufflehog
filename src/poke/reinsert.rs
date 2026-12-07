@@ -44,6 +44,10 @@ impl MakeStrategy for ReinsertPoke {
         source_dt += get_dist(before.location, after.location) as i32;
         source_dt -= order.time as i32;
 
+        if source_trip.middle_len() == 1 {
+            source_dt -= Order::dump().time as i32;
+        }
+
         let load_cost = (order.volume * order.containers as u16) as i32;
         let mut index = 999;
         let mut min_score = i32::MAX;
