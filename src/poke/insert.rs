@@ -154,7 +154,7 @@ impl PokeStrategy for InsertPoke {
         let order = get_order(self.idx);
         for i in 0..order.freq as usize {
             let (trip, spot) = self.spots[i];
-            sol.paths[trip.path][trip.day].trips[trip.trip].insert(
+            sol.paths[trip.path][trip.day].trips[trip.trip].insert_stop(
                 spot,
                 self.idx,
                 &mut sol.availability,

@@ -1,4 +1,5 @@
 use crate::{
+    arraylist::ArrayList,
     avail::OrderAvail,
     data::{get_dist, get_order},
     solution::TripIndex,
@@ -48,32 +49,34 @@ impl Route {
     }
 }
 
-#[derive(Clone)]
+// #[derive(Clone)]
 pub struct Trip {
-    pub stops: [usize; MAX_STOPS],
+    // pub stops: [usize; MAX_STOPS],
+    pub stops: ArrayList<MAX_STOPS, usize>,
     // Points to the first EMPTY slot in the list
-    cursor: usize,
+    // cursor: usize,
     pub load_budget: i32,
 }
 
 impl Trip {
     pub fn len(&self) -> usize {
-        self.cursor
+        // self.cursor
+        self.stops.len()
     }
 
     pub fn middle_len(&self) -> usize {
-        self.cursor - 2 // We ignore the first and last stop at the dump
+        self.len() - 2 // We ignore the first and last stop at the dump
     }
 
-    pub fn push(&mut self, val: usize) {
-        self.stops[self.cursor] = val;
-        self.cursor += 1;
-
-        #[cfg(debug_assertions)]
-        if self.cursor >= MAX_STOPS {
-            panic!("We exceeded max stops!!")
-        }
-    }
+    // pub fn push(&mut self, val: usize) {
+    //     self.stops[self.cursor] = val;
+    //     self.cursor += 1;
+    //
+    //     #[cfg(debug_assertions)]
+    //     if self.cursor >= MAX_STOPS {
+    //         panic!("We exceeded max stops!!")
+    //     }
+    // }
 
     // Okay so
     // The fact that we have to pass a copy of the index here is a MAJOR code smell.
@@ -85,53 +88,38 @@ impl Trip {
     // - It will let me stop working on this for now, and start my holiday
     //
     // So we'll keep it for now
-    pub fn insert(&mut self, at: usize, val: usize, avail: &mut OrderAvail, bad_index: &TripIndex) {
-        #[cfg(debug_assertions)]
-        if at >= self.cursor {
-            panic!(
-                "Tried to insert {} at {} with length {}",
-                val, at, self.cursor
-            );
-        }
-        let mut cursor = self.cursor;
+    pub fn insert_stop(
+        &mut self,
+        at: usize,
+        val: usize,
+        avail: &mut OrderAvail,
+        bad_index: &TripIndex,
+    ) {
+        let mut cursor = self.len();
 
         while cursor > at {
-            self.stops[cursor] = self.stops[cursor - 1];
-            // God this sucks
-            avail.shift_visit_time(self.stops[cursor], 1, bad_index);
+            avail.shift_visit_time(self.stops[cursor - 1], 1, bad_index);
             cursor -= 1;
         }
 
-        self.stops[at] = val;
-        self.cursor += 1;
-
-        #[cfg(debug_assertions)]
-        if self.cursor >= MAX_STOPS {
-            panic!("We exceeded max stops!!")
-        }
+        self.stops.insert(at, val);
     }
 
     // See comment above about the index
-    pub fn remove(&mut self, at: usize, avail: &mut OrderAvail, bad_index: &TripIndex) {
-        #[cfg(debug_assertions)]
-        if at >= self.cursor {
-            panic!("Tried to remove at {} with length {}", at, self.cursor);
-        }
-
+    pub fn remove_stop(&mut self, at: usize, avail: &mut OrderAvail, bad_index: &TripIndex) {
         let mut cursor = at;
 
-        while cursor < self.cursor - 1 {
-            self.stops[cursor] = self.stops[cursor + 1];
-            avail.shift_visit_time(self.stops[cursor], -1, bad_index);
+        while cursor < self.len() - 1 {
+            avail.shift_visit_time(self.stops[cursor + 1], -1, bad_index);
             cursor += 1;
         }
 
-        self.cursor -= 1;
+        self.stops.remove(at);
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
         let mut last_loc = 287;
-        for idx in 1..self.cursor {
+        for idx in 1..self.len() {
             let order_idx = self.stops[idx];
             let order = get_order(order_idx);
             let travel_cost = get_dist(last_loc, order.location);
@@ -152,7 +140,8 @@ impl Trip {
         if !overwrite_empty && self.len() <= 2 {
             return;
         }
-        for idx in &self.stops[1..self.cursor] {
+        for i in 1..self.len() {
+            let idx = &self.stops[i];
             builder.push_str(&format!(
                 "{};{};{};{}\n",
                 wagon_id,
@@ -167,9 +156,11 @@ impl Trip {
 
 impl Default for Trip {
     fn default() -> Self {
+        let mut stops: ArrayList<MAX_STOPS, usize> = Default::default();
+        stops.push(0);
+        stops.push(0);
         Self {
-            stops: [0; MAX_STOPS],
-            cursor: 2,
+            stops,
             load_budget: MAX_LOAD,
         }
     }

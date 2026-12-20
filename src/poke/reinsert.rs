@@ -141,13 +141,13 @@ impl PokeStrategy for ReinsertPoke {
         sol.paths[self.to.0.path][self.to.0.day].time_budget -= self.dest_dt;
         sol.paths[self.to.0.path][self.to.0.day].trips[self.to.0.trip].load_budget -= load_cost;
 
-        sol.paths[self.visit.0.path][self.visit.0.day].trips[self.visit.0.trip].remove(
+        sol.paths[self.visit.0.path][self.visit.0.day].trips[self.visit.0.trip].remove_stop(
             self.visit.1,
             &mut sol.availability,
             &self.visit.0,
         );
 
-        sol.paths[self.to.0.path][self.to.0.day].trips[self.to.0.trip].insert(
+        sol.paths[self.to.0.path][self.to.0.day].trips[self.to.0.trip].insert_stop(
             self.to.1,
             self.idx,
             &mut sol.availability,

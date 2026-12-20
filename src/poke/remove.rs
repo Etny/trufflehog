@@ -62,7 +62,7 @@ impl PokeStrategy for RemovePoke {
         for v in 0..order.freq as usize {
             let (visit, spot) = &visits[v];
 
-            sol.paths[visit.path][visit.day].trips[visit.trip].remove(
+            sol.paths[visit.path][visit.day].trips[visit.trip].remove_stop(
                 *spot,
                 &mut sol.availability,
                 visit,
