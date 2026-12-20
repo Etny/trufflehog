@@ -1,0 +1,79 @@
+use std::{
+    sync::{Arc, RwLock},
+    time::{Duration, Instant},
+};
+
+pub trait SolverMonitor {
+    fn tick(&mut self, cost: usize, temp: f32, progress: f32);
+    fn report_iter(&mut self);
+    fn report_done(&mut self, cost: usize);
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct MonitorReport {
+    pub idx: usize = 0,
+    pub iters_per_second: usize = 0,
+    pub cost: usize = 0,
+    pub progress: f32 = 0.0,
+    pub temp: f32 = 0.0,
+    pub done: bool = false
+}
+
+// This is a 'no-op' monitor, for when we monitoring is turned off
+impl SolverMonitor for () {
+    fn report_iter(&mut self) {}
+
+    fn report_done(&mut self, _: usize) {}
+    fn tick(&mut self, cost: usize, temp: f32, progress: f32) {}
+}
+
+pub struct PollMonitor {
+    iters: usize,
+    idx: usize,
+    report: Arc<RwLock<MonitorReport>>,
+    interval: Duration,
+    last_report: Instant,
+}
+
+impl PollMonitor {
+    pub fn new(report: Arc<RwLock<MonitorReport>>, idx: usize, interval: Duration) -> Self {
+        if let Ok(mut report) = report.write() {
+            report.idx = idx;
+        }
+        Self {
+            report,
+            idx,
+            interval,
+            last_report: Instant::now(),
+            iters: 0,
+        }
+    }
+}
+
+impl SolverMonitor for PollMonitor {
+    fn tick(&mut self, cost: usize, temp: f32, progress: f32) {
+        if self.last_report.elapsed() < self.interval {
+            return;
+        }
+        if let Ok(mut report) = self.report.write() {
+            report.cost = cost;
+            report.temp = temp;
+            report.progress = progress;
+            report.iters_per_second = (self.iters as f32 / self.interval.as_secs() as f32) as usize
+        }
+
+        self.last_report = Instant::now();
+        self.iters = 0;
+    }
+
+    fn report_iter(&mut self) {
+        self.iters += 1
+    }
+
+    fn report_done(&mut self, cost: usize) {
+        if let Ok(mut report) = self.report.write() {
+            report.done = true;
+            report.cost = cost;
+        }
+    }
+}
