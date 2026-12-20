@@ -22,14 +22,12 @@ pub struct MonitorReport {
 // This is a 'no-op' monitor, for when we monitoring is turned off
 impl SolverMonitor for () {
     fn report_iter(&mut self) {}
-
     fn report_done(&mut self, _: usize) {}
-    fn tick(&mut self, cost: usize, temp: f32, progress: f32) {}
+    fn tick(&mut self, _cost: usize, _temp: f32, _progress: f32) {}
 }
 
 pub struct PollMonitor {
     iters: usize,
-    idx: usize,
     report: Arc<RwLock<MonitorReport>>,
     interval: Duration,
     last_report: Instant,
@@ -42,7 +40,6 @@ impl PollMonitor {
         }
         Self {
             report,
-            idx,
             interval,
             last_report: Instant::now(),
             iters: 0,

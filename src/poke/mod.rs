@@ -30,7 +30,7 @@ trait MakeStrategy {
 
 #[enum_dispatch]
 trait PokeStrategy {
-    fn feasible(&self, sol: &Solution) -> bool {
+    fn feasible(&self, _sol: &Solution) -> bool {
         true
     }
 
@@ -55,7 +55,6 @@ impl Poke {
     }
 
     pub fn generate(sol: &Solution, rng: &mut fastrand::Rng) -> Self {
-        // Self::from_strat::<InsertPoke>(sol)
         match rng.u8(0..4) {
             0 => Self::from_strat::<InsertPoke>(sol, rng),
             1 => Self::from_strat::<RemovePoke>(sol, rng),

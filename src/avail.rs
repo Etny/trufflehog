@@ -14,7 +14,7 @@ pub struct OrderAvail {
 impl OrderAvail {
     pub fn new() -> Self {
         let indices = std::array::from_fn(|i| i);
-        let mut unvisited = Vec::from(indices);
+        let unvisited = Vec::from(indices);
         let visit_times = [[Default::default(); 4]; ORDER_COUNT];
         Self {
             visited: Vec::with_capacity(ORDER_COUNT),

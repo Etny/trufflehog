@@ -1,22 +1,19 @@
 mod run;
 mod widgets;
 
-use std::{
-    fmt::format,
-    ops::{Bound, IntoBounds, Range},
-    time::Duration,
-};
+use std::time::Duration;
 
-use crossterm::event::{self, KeyCode, KeyEventKind};
+use crossterm::event::{self, KeyCode};
 use ratatui::{
     DefaultTerminal,
     layout::{Constraint, Layout},
     style::Style,
-    text::{Line, Span, Text, ToText},
-    widgets::Widget,
+    text::{Line, Text},
+    widgets::{Paragraph, Widget},
 };
 
 use crate::{
+    consts::HOG_ART,
     solution::Solution,
     ui::{
         run::RunUI,
@@ -24,7 +21,7 @@ use crate::{
     },
 };
 
-pub struct TUI;
+pub struct Tui;
 
 #[derive(Default, Debug, Clone, Copy)]
 struct RunSettings {
@@ -35,8 +32,11 @@ struct RunSettings {
     poll_speed: usize = 1,
 }
 
-impl TUI {
-    pub fn run(mut self, terminal: &mut DefaultTerminal) -> anyhow::Result<Solution> {
+// I HATE UI
+// It looks so nice, but writing nice code for it SUCKS
+// So this code is a**, but whatever
+impl Tui {
+    pub fn run(self, terminal: &mut DefaultTerminal) -> anyhow::Result<Solution> {
         let mut settings = RunSettings::default();
 
         let num_cores = std::thread::available_parallelism()
@@ -76,9 +76,10 @@ impl TUI {
                 let [area1] = Layout::horizontal([Constraint::Length(60)])
                     .flex(ratatui::layout::Flex::Center)
                     .areas(frame.area());
-                let [area] = Layout::vertical([Constraint::Length(10)])
-                    .flex(ratatui::layout::Flex::Center)
-                    .areas(area1);
+                let [top, bottom] =
+                    Layout::vertical([Constraint::Length(16), Constraint::Length(10)])
+                        .flex(ratatui::layout::Flex::Center)
+                        .areas(area1);
                 let mut lines = widgets
                     .iter()
                     .enumerate()
@@ -89,7 +90,10 @@ impl TUI {
                     "Press 'q' to exit, 'Enter' to start.",
                     Style::new(),
                 ));
-                lines.push(Line::styled("You cannot exit once started!!", Style::new()));
+                lines.push(Line::styled(
+                    "You cannot exit once started! (except with pkill hihi)",
+                    Style::new(),
+                ));
                 #[cfg(not(perf_profile))]
                 {
                     lines.insert(
@@ -107,8 +111,9 @@ impl TUI {
                         ),
                     );
                 }
+                Paragraph::new(HOG_ART).render(top, frame.buffer_mut());
                 let text = Text::from(lines);
-                text.render(area, frame.buffer_mut());
+                text.render(bottom, frame.buffer_mut());
             })?;
 
             if event::poll(Duration::from_millis(100))? {

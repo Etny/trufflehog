@@ -1,20 +1,15 @@
-use std::{
-    arch::x86_64::_mm512_maskz_range_round_ps,
-    default,
-    ops::{Index, IndexMut},
-};
+use std::ops::{Index, IndexMut};
 
 use crate::{
     avail::OrderAvail,
-    data::{ORDER_COUNT, Order, get_dist, get_order},
-    plan::{Availability, Plan, Trip, empty_plan},
+    data::{ORDER_COUNT, get_order},
+    plan::{Plan, Trip, empty_plan},
     poke::Poke,
 };
 
 pub struct Solution {
     pub paths: [Plan; 2],
     pub cost: u64,
-    // pub availability: [Availability; ORDER_COUNT],
     pub availability: OrderAvail,
 }
 
@@ -50,21 +45,16 @@ impl Solution {
             }
         }
 
-        // println!("Travel time: {}", travel_time);
         let mut penalty: u64 = 0;
 
-        let mut unserviced = 0;
         for idx in 1..ORDER_COUNT {
             let order = get_order(idx);
             let serviced = self.availability.is_visited(idx);
             if !serviced {
-                unserviced += 1;
                 penalty += order.penalty() as u64;
             }
         }
 
-        // println!("unserviced: {}", unserviced);
-        // println!("Penalty: {}", penalty);
         self.cost = travel_time + penalty;
     }
 }

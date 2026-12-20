@@ -1,5 +1,3 @@
-use std::path;
-
 use crate::{
     data::{Order, get_dist, get_order},
     plan::{MAX_STOPS, MAX_TRIPS},
@@ -110,10 +108,8 @@ impl MakeStrategy for ReinsertPoke {
             costs.delta_load += load_cost as i64;
         }
 
-        if path_index == visit.0.path && trip_index == visit.0.trip {
-            if index > visit.1 {
-                index -= 1;
-            }
+        if path_index == visit.0.path && trip_index == visit.0.trip && index > visit.1 {
+            index -= 1;
         }
 
         super::PokeStrat::from(Self {

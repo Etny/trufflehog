@@ -4,22 +4,16 @@ use std::{
     time::Duration,
 };
 
-use anyhow::Context;
 use ratatui::{
     DefaultTerminal,
     layout::{Constraint, Layout},
     widgets::Widget,
 };
-use rayon::{
-    ThreadPoolBuilder,
-    iter::{
-        IndexedParallelIterator, IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
-    },
-};
+use rayon::ThreadPoolBuilder;
 
 use crate::{
-    monitor::{self, MonitorReport, PollMonitor, SolverMonitor},
-    solution::{self, Solution},
+    monitor::{MonitorReport, PollMonitor},
+    solution::Solution,
     solver::Solver,
     ui::RunSettings,
 };

@@ -20,13 +20,13 @@ pub struct BoolWidget<'a> {
 }
 
 pub trait LineWidget {
-    fn to_line(&self, is_focussed: bool) -> Line;
+    fn to_line(&self, is_focussed: bool) -> Line<'_>;
 }
 pub trait InputWidget: LineWidget {
     fn change(&mut self, inc: bool);
 }
 impl<'a> NumWidget<'a> {
-    pub fn from_val(num: &mut usize, bounds: (usize, usize), text: impl Into<String>) -> NumWidget {
+    pub fn from_val(num: &mut usize, bounds: (usize, usize), text: impl Into<String>) -> NumWidget<'_> {
         NumWidget {
             num,
             bounds,
@@ -36,7 +36,7 @@ impl<'a> NumWidget<'a> {
 }
 
 impl<'a> LineWidget for NumWidget<'a> {
-    fn to_line(&self, is_focussed: bool) -> Line {
+    fn to_line(&self, is_focussed: bool) -> Line<'_> {
         let style = if is_focussed {
             Style::new().bold().blue()
         } else {
@@ -75,7 +75,7 @@ impl<'a> InputWidget for NumWidget<'a> {
 }
 
 impl<'a> LineWidget for BoolWidget<'a> {
-    fn to_line(&self, is_focussed: bool) -> Line {
+    fn to_line(&self, is_focussed: bool) -> Line<'_> {
         let style = if is_focussed {
             Style::new().bold().blue()
         } else {

@@ -1,7 +1,6 @@
-use std::time::{Duration, Instant};
 
 use crate::{
-    monitor::{self, SolverMonitor},
+    monitor::SolverMonitor,
     poke::Poke,
     solution::Solution,
 };

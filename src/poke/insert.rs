@@ -1,8 +1,7 @@
-use std::default;
 
 use crate::{
     data::{Order, get_dist, get_order},
-    plan::{MAX_STOPS, MAX_TRIPS, Trip},
+    plan::{MAX_STOPS, MAX_TRIPS},
     poke::{MakeStrategy, PokeCosts, PokeStrategy, empty::EmptyPoke},
     solution::{Solution, TripIndex},
 };
@@ -53,7 +52,7 @@ fn find_insert_spot(
     sol: &Solution,
     order: &Order,
     day: usize,
-    rng: &mut fastrand::Rng,
+    _rng: &mut fastrand::Rng,
     costs: &mut PokeCosts,
 ) -> Option<(TripIndex, i32, usize)> {
     let load_cost = order.volume as i32 * order.containers as i32;

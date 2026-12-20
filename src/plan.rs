@@ -1,16 +1,8 @@
-use std::{char::MAX, default};
-
 use crate::{
     avail::OrderAvail,
-    data::{self, ORDER_COUNT, Order, get_dist, get_order},
+    data::{get_dist, get_order},
     solution::TripIndex,
 };
-
-#[derive(Clone, Copy)]
-pub struct Availability {
-    available: u8,
-    visits: u8,
-}
 
 pub type Plan = [Route; 5];
 
@@ -18,7 +10,7 @@ pub fn empty_plan() -> Plan {
     std::array::from_fn(|_| Route::empty())
 }
 
-pub const MAX_STOPS: usize = 200;
+pub const MAX_STOPS: usize = 40;
 pub const MAX_LOAD: i32 = 100_000;
 pub const MAX_TIME: i32 = 3600 * 12;
 pub const MAX_TRIPS: usize = 2;
@@ -48,7 +40,7 @@ impl Route {
     }
 
     pub fn run_costs(&self, travel_time: &mut u64) {
-        for (i, trip) in self.trips.iter().enumerate() {
+        for trip in self.trips.iter() {
             if trip.len() > 2 {
                 trip.run_costs(travel_time);
             }
