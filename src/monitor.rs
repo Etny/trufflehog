@@ -56,7 +56,9 @@ impl SolverMonitor for PollMonitor {
             report.cost = cost;
             report.temp = temp;
             report.progress = progress;
-            report.iters_per_second = (self.iters as f32 / self.interval.as_secs() as f32) as usize
+            report.iters_per_second = (self.iters as f32
+                / (self.last_report.elapsed().as_millis() as f32 / 1000.0))
+                as usize
         }
 
         self.last_report = Instant::now();

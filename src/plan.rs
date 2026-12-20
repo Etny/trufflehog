@@ -52,7 +52,7 @@ impl Route {
 // #[derive(Clone)]
 pub struct Trip {
     // pub stops: [usize; MAX_STOPS],
-    pub stops: ArrayList<MAX_STOPS, usize>,
+    pub stops: Box<ArrayList<MAX_STOPS, usize>>,
     // Points to the first EMPTY slot in the list
     // cursor: usize,
     pub load_budget: i32,
@@ -160,7 +160,7 @@ impl Default for Trip {
         stops.push(0);
         stops.push(0);
         Self {
-            stops,
+            stops: Box::new(stops),
             load_budget: MAX_LOAD,
         }
     }

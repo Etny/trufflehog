@@ -59,8 +59,8 @@ impl Solver {
                     poke.apply(&mut self.sol);
                 }
                 monitor.report_iter();
-                monitor.tick(self.sol.cost as usize, self.temp, temp_progress / 7.0);
             }
+            monitor.tick(self.sol.cost as usize, self.temp, temp_progress / 7.0);
 
             temp_progress += temp_step;
         }

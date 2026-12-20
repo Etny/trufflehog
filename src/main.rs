@@ -1,5 +1,4 @@
 #![feature(default_field_values)]
-#![feature(range_into_bounds)]
 mod arraylist;
 mod avail;
 mod consts;

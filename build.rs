@@ -7,8 +7,8 @@ fn main() {
     if let Ok(dir) = env::var("OUT_DIR") {
         let path = PathBuf::from(dir);
         // Apparently this is the normal way to do this????
-        if path.ancestors().nth(3).and_then(|f| f.file_name()) == Some("performance".as_ref()) {
-            println!("cargo::rustc-cfg=perf_profile")
+        if path.ancestors().nth(4).and_then(|f| f.file_name()) == Some("performance".as_ref()) {
+            println!("cargo::rustc-cfg=perf_profile");
         }
     }
 }

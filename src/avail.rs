@@ -5,9 +5,9 @@ use crate::{
 };
 
 pub struct OrderAvail {
-    visited: ArrayList<ORDER_COUNT, usize>,
-    visit_times: [[(TripIndex, usize); 4]; ORDER_COUNT],
-    unvisited: ArrayList<ORDER_COUNT, usize>,
+    visited: Box<ArrayList<ORDER_COUNT, usize>>,
+    visit_times: Box<[[(TripIndex, usize); 4]; ORDER_COUNT]>,
+    unvisited: Box<ArrayList<ORDER_COUNT, usize>>,
     is_visited: [bool; ORDER_COUNT],
     indices: [usize; ORDER_COUNT],
 }
@@ -22,9 +22,9 @@ impl OrderAvail {
         // let unvisited = Vec::from(indices);
         let visit_times = [[Default::default(); 4]; ORDER_COUNT];
         Self {
-            visited: ArrayList::default(),
-            visit_times,
-            unvisited,
+            visited: Box::new(ArrayList::default()),
+            visit_times: Box::new(visit_times),
+            unvisited: Box::new(unvisited),
             is_visited: [false; ORDER_COUNT],
             indices,
         }

@@ -87,7 +87,7 @@ impl Tui {
                     .collect::<Vec<_>>();
                 lines.push(Line::raw("Use arrows to change settings."));
                 lines.push(Line::styled(
-                    "Press 'q' to exit, 'Enter' to start.",
+                    "Press 'q' to exit, 'enter' to start.",
                     Style::new(),
                 ));
                 lines.push(Line::styled(
