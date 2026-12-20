@@ -32,7 +32,6 @@ pub struct Order {
     pub containers: u8,
     pub volume: u16,
     pub time: u16,
-    //pub time_f: f32,
     pub location: usize,
 }
 

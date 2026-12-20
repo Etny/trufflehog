@@ -1,4 +1,3 @@
-
 use crate::{
     data::{Order, get_dist, get_order},
     plan::{MAX_STOPS, MAX_TRIPS},

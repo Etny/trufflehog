@@ -1,23 +1,28 @@
 use crate::{
+    arraylist::ArrayList,
     data::{ORDER_COUNT, get_order},
     solution::TripIndex,
 };
 
 pub struct OrderAvail {
-    visited: Vec<usize>,
+    visited: ArrayList<ORDER_COUNT, usize>,
     visit_times: [[(TripIndex, usize); 4]; ORDER_COUNT],
-    unvisited: Vec<usize>,
+    unvisited: ArrayList<ORDER_COUNT, usize>,
     is_visited: [bool; ORDER_COUNT],
     indices: [usize; ORDER_COUNT],
 }
 
 impl OrderAvail {
     pub fn new() -> Self {
+        let mut unvisited: ArrayList<ORDER_COUNT, usize> = Default::default();
+        for i in 0..ORDER_COUNT {
+            unvisited.push(i);
+        }
         let indices = std::array::from_fn(|i| i);
-        let unvisited = Vec::from(indices);
+        // let unvisited = Vec::from(indices);
         let visit_times = [[Default::default(); 4]; ORDER_COUNT];
         Self {
-            visited: Vec::with_capacity(ORDER_COUNT),
+            visited: ArrayList::default(),
             visit_times,
             unvisited,
             is_visited: [false; ORDER_COUNT],
@@ -48,7 +53,7 @@ impl OrderAvail {
 
         self.is_visited[order] = true;
 
-        let last = self.unvisited.pop().unwrap();
+        let last = self.unvisited.pop();
         if last != order {
             self.unvisited[self.indices[order]] = last;
             self.indices[last] = self.indices[order];
@@ -69,7 +74,11 @@ impl OrderAvail {
         }
     }
 
-    // Fuck it
+    // Okay so this ALSO sucks really, really bad. It is a clear sign that
+    // the way we are storing our trip information is defective. However,
+    // I am so tired, and our program works just fine. We are losing some
+    // performance, but who cares. This does NEED to be fixed for january
+    // though, or I won't be able to live with myself.
     pub fn update_visit(&mut self, order: usize, old: (TripIndex, usize), new: (TripIndex, usize)) {
         for i in 0..4 {
             if self.visit_times[order][i] == old {
@@ -88,7 +97,7 @@ impl OrderAvail {
 
         self.is_visited[order] = false;
 
-        let last = self.visited.pop().unwrap();
+        let last = self.visited.pop();
         if last != order {
             self.visited[self.indices[order]] = last;
             self.indices[last] = self.indices[order];

@@ -1,9 +1,4 @@
-
-use crate::{
-    monitor::SolverMonitor,
-    poke::Poke,
-    solution::Solution,
-};
+use crate::{monitor::SolverMonitor, poke::Poke, solution::Solution};
 
 pub struct Solver {
     sol: Solution,
@@ -64,9 +59,9 @@ impl Solver {
                     poke.apply(&mut self.sol);
                 }
                 monitor.report_iter();
+                monitor.tick(self.sol.cost as usize, self.temp, temp_progress / 7.0);
             }
 
-            monitor.tick(self.sol.cost as usize, self.temp, temp_progress / 7.0);
             temp_progress += temp_step;
         }
 

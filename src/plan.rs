@@ -10,7 +10,7 @@ pub fn empty_plan() -> Plan {
     std::array::from_fn(|_| Route::empty())
 }
 
-pub const MAX_STOPS: usize = 40;
+pub const MAX_STOPS: usize = 200;
 pub const MAX_LOAD: i32 = 100_000;
 pub const MAX_TIME: i32 = 3600 * 12;
 pub const MAX_TRIPS: usize = 2;
@@ -75,7 +75,17 @@ impl Trip {
         }
     }
 
-    pub fn insert(&mut self, at: usize, val: usize, avail: &mut OrderAvail, fuck: &TripIndex) {
+    // Okay so
+    // The fact that we have to pass a copy of the index here is a MAJOR code smell.
+    // We are fighting uphill against rusts ownership system, which almost always means
+    // you are doing something wrong. However, there are 3 major upsides to this:
+    //
+    // - It will give us something to improve for the january deadline
+    // - It will give us something to discuss for the january meeting
+    // - It will let me stop working on this for now, and start my holiday
+    //
+    // So we'll keep it for now
+    pub fn insert(&mut self, at: usize, val: usize, avail: &mut OrderAvail, bad_index: &TripIndex) {
         #[cfg(debug_assertions)]
         if at >= self.cursor {
             panic!(
@@ -87,7 +97,8 @@ impl Trip {
 
         while cursor > at {
             self.stops[cursor] = self.stops[cursor - 1];
-            avail.shift_visit_time(self.stops[cursor], 1, fuck);
+            // God this sucks
+            avail.shift_visit_time(self.stops[cursor], 1, bad_index);
             cursor -= 1;
         }
 
@@ -100,7 +111,8 @@ impl Trip {
         }
     }
 
-    pub fn remove(&mut self, at: usize, avail: &mut OrderAvail, fuck: &TripIndex) {
+    // See comment above about the index
+    pub fn remove(&mut self, at: usize, avail: &mut OrderAvail, bad_index: &TripIndex) {
         #[cfg(debug_assertions)]
         if at >= self.cursor {
             panic!("Tried to remove at {} with length {}", at, self.cursor);
@@ -110,7 +122,7 @@ impl Trip {
 
         while cursor < self.cursor - 1 {
             self.stops[cursor] = self.stops[cursor + 1];
-            avail.shift_visit_time(self.stops[cursor], -1, fuck);
+            avail.shift_visit_time(self.stops[cursor], -1, bad_index);
             cursor += 1;
         }
 
