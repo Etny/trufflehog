@@ -49,34 +49,19 @@ impl Route {
     }
 }
 
-// #[derive(Clone)]
 pub struct Trip {
-    // pub stops: [usize; MAX_STOPS],
     pub stops: Box<ArrayList<MAX_STOPS, usize>>,
-    // Points to the first EMPTY slot in the list
-    // cursor: usize,
     pub load_budget: i32,
 }
 
 impl Trip {
     pub fn len(&self) -> usize {
-        // self.cursor
         self.stops.len()
     }
 
     pub fn middle_len(&self) -> usize {
         self.len() - 2 // We ignore the first and last stop at the dump
     }
-
-    // pub fn push(&mut self, val: usize) {
-    //     self.stops[self.cursor] = val;
-    //     self.cursor += 1;
-    //
-    //     #[cfg(debug_assertions)]
-    //     if self.cursor >= MAX_STOPS {
-    //         panic!("We exceeded max stops!!")
-    //     }
-    // }
 
     // Okay so
     // The fact that we have to pass a copy of the index here is a MAJOR code smell.

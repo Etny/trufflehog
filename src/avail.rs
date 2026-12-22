@@ -44,12 +44,7 @@ impl OrderAvail {
     }
 
     pub fn mark_visited(&mut self, order: usize, when: &[(TripIndex, usize); 4]) {
-        #[cfg(debug_assertions)]
-        {
-            if self.is_visited[order] {
-                panic!("We are already visiting order {}!", order)
-            }
-        }
+        debug_assert!(!self.is_visited[order]);
 
         self.is_visited[order] = true;
 
@@ -88,12 +83,7 @@ impl OrderAvail {
     }
 
     pub fn mark_unvisited(&mut self, order: usize) {
-        #[cfg(debug_assertions)]
-        {
-            if !self.is_visited[order] {
-                panic!("We are already not visiting order {}!", order)
-            }
-        }
+        debug_assert!(self.is_visited[order]);
 
         self.is_visited[order] = false;
 
@@ -108,13 +98,7 @@ impl OrderAvail {
     }
 
     pub fn get_visits(&self, order: usize) -> [(TripIndex, usize); 4] {
-        #[cfg(debug_assertions)]
-        if !self.is_visited(order) {
-            panic!(
-                "Order {} is not visited, we shoulnd't be reading the trips!",
-                order
-            );
-        }
+        debug_assert!(self.is_visited[order]);
 
         self.visit_times[order]
     }

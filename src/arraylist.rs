@@ -7,33 +7,22 @@ pub struct ArrayList<const N: usize, T: Copy + std::fmt::Debug> {
 
 impl<const N: usize, T: Copy + std::fmt::Debug> ArrayList<N, T> {
     pub fn push(&mut self, val: T) {
-        #[cfg(debug_assertions)]
-        if self.cursor >= N {
-            panic!("ArrayList overflow");
-        }
+        debug_assert!(self.cursor < N);
 
         self.list[self.cursor] = val;
         self.cursor += 1;
     }
 
     pub fn pop(&mut self) -> T {
-        #[cfg(debug_assertions)]
-        if self.cursor == 0 {
-            panic!("ArrayList empty");
-        }
+        debug_assert!(self.cursor != 0);
 
         self.cursor -= 1;
         self.list[self.cursor]
     }
 
     pub fn insert(&mut self, at: usize, val: T) {
-        #[cfg(debug_assertions)]
-        if at >= self.cursor {
-            panic!(
-                "Tried to insert {:?} at {} with length {}",
-                val, at, self.cursor
-            );
-        }
+        debug_assert!(at < self.cursor);
+
         let mut cursor = self.cursor;
 
         while cursor > at {
@@ -44,18 +33,12 @@ impl<const N: usize, T: Copy + std::fmt::Debug> ArrayList<N, T> {
         self.list[at] = val;
         self.cursor += 1;
 
-        #[cfg(debug_assertions)]
-        if self.cursor >= N {
-            panic!("Arraylist overflow!")
-        }
+        debug_assert!(self.cursor < N);
     }
 
     // See comment above about the index
     pub fn remove(&mut self, at: usize) {
-        #[cfg(debug_assertions)]
-        if at >= self.cursor {
-            panic!("Tried to remove at {} with length {}", at, self.cursor);
-        }
+        debug_assert!(at < self.cursor);
 
         let mut cursor = at;
 
@@ -76,10 +59,7 @@ impl<const N: usize, T: Copy + std::fmt::Debug> Index<usize> for ArrayList<N, T>
     type Output = T;
 
     fn index(&self, index: usize) -> &Self::Output {
-        #[cfg(debug_assertions)]
-        if index >= self.cursor {
-            panic!("Out of bounds index!");
-        }
+        debug_assert!(index < self.cursor);
 
         &self.list[index]
     }
@@ -87,11 +67,7 @@ impl<const N: usize, T: Copy + std::fmt::Debug> Index<usize> for ArrayList<N, T>
 
 impl<const N: usize, T: Copy + std::fmt::Debug> IndexMut<usize> for ArrayList<N, T> {
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        #[cfg(debug_assertions)]
-        if index >= self.cursor {
-            panic!("Out of bounds index!");
-        }
-
+        debug_assert!(index < self.cursor);
         &mut self.list[index]
     }
 }
