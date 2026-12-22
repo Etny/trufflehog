@@ -47,7 +47,7 @@ impl Solver {
         let t0 = -(avg_delta_f) / f32::ln(0.8);
         let mut temp_progress = 0.0;
 
-        while temp_progress < 7.0 {
+        while temp_progress < 7.0 && !monitor.should_quit() {
             self.temp = t0 * f32::exp(-temp_progress);
             for _ in 0..(iters * 10_000) {
                 let poke = Poke::generate(&self.sol, &mut rng);

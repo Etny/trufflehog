@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, RwLock},
+    sync::{Arc, RwLock, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -7,6 +7,7 @@ pub trait SolverMonitor {
     fn tick(&mut self, cost: usize, temp: f32, progress: f32);
     fn report_iter(&mut self);
     fn report_done(&mut self, cost: usize);
+    fn should_quit(&self) -> bool;
 }
 
 #[derive(Default, Clone, Copy)]
@@ -24,22 +25,32 @@ impl SolverMonitor for () {
     fn report_iter(&mut self) {}
     fn report_done(&mut self, _: usize) {}
     fn tick(&mut self, _cost: usize, _temp: f32, _progress: f32) {}
+    fn should_quit(&self) -> bool {
+        false
+    }
 }
 
 pub struct PollMonitor {
     iters: usize,
     report: Arc<RwLock<MonitorReport>>,
+    quit_signal: Arc<AtomicBool>,
     interval: Duration,
     last_report: Instant,
 }
 
 impl PollMonitor {
-    pub fn new(report: Arc<RwLock<MonitorReport>>, idx: usize, interval: Duration) -> Self {
+    pub fn new(
+        report: Arc<RwLock<MonitorReport>>,
+        quit_signal: Arc<AtomicBool>,
+        idx: usize,
+        interval: Duration,
+    ) -> Self {
         if let Ok(mut report) = report.write() {
             report.idx = idx;
         }
         Self {
             report,
+            quit_signal,
             interval,
             last_report: Instant::now(),
             iters: 0,
@@ -74,5 +85,9 @@ impl SolverMonitor for PollMonitor {
             report.done = true;
             report.cost = cost;
         }
+    }
+
+    fn should_quit(&self) -> bool {
+        self.quit_signal.load(std::sync::atomic::Ordering::Relaxed)
     }
 }

@@ -4,9 +4,11 @@ use std::{
     time::Duration,
 };
 
+use crossterm::event::{self, KeyCode};
 use ratatui::{
     DefaultTerminal,
     layout::{Constraint, Layout},
+    text::Line,
     widgets::Widget,
 };
 use rayon::ThreadPoolBuilder;
@@ -47,6 +49,9 @@ impl RunUI {
             let monitor_reports = reports.clone();
             let solver_finished = finished.clone();
 
+            let quit_request = Arc::new(AtomicBool::new(false));
+            let quit_signal = quit_request.clone();
+
             let solver_thread = thread::spawn(move || {
                 let result = thread_pool
                     .broadcast(|ctx| {
@@ -55,6 +60,7 @@ impl RunUI {
                             settings.iters,
                             PollMonitor::new(
                                 reports[ctx.index()].clone(),
+                                quit_request.clone(),
                                 ctx.index(),
                                 Duration::from_secs(settings.poll_speed as u64),
                             ),
@@ -71,7 +77,22 @@ impl RunUI {
             let rows = (settings.threads + (4 - (settings.threads % 4))) / 4;
             let cols = settings.threads.min(4);
             while !finished.load(std::sync::atomic::Ordering::Relaxed) {
+                if event::poll(Duration::from_millis(10))? {
+                    if let event::Event::Key(key_event) = event::read()? {
+                        if key_event.kind.is_press() || key_event.kind.is_repeat() {
+                            match key_event.code {
+                                KeyCode::Char('q') => {
+                                    quit_signal.store(true, std::sync::atomic::Ordering::Relaxed)
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
                 terminal.draw(|frame| {
+                    let [top, bottom] =
+                        Layout::vertical([Constraint::Fill(1), Constraint::Length(2)])
+                            .areas(frame.area());
                     let rows = Layout::vertical(vec![Constraint::Length(7); rows])
                         .spacing(1)
                         .flex(ratatui::layout::Flex::Center);
@@ -80,7 +101,7 @@ impl RunUI {
                         .flex(ratatui::layout::Flex::Center);
 
                     let areas: Vec<_> = rows
-                        .split(frame.area())
+                        .split(top)
                         .iter()
                         .flat_map(|&r| cols.split(r).to_vec())
                         .collect();
@@ -90,12 +111,22 @@ impl RunUI {
                             report.render(areas[i], frame.buffer_mut());
                         }
                     }
+
+                    if quit_signal.load(std::sync::atomic::Ordering::Relaxed) {
+                        Line::centered(Line::raw("quiting... (this may take some time)"))
+                            .render(bottom, frame.buffer_mut());
+                    } else {
+                        Line::centered(Line::raw("press 'q' to quit"))
+                            .render(bottom, frame.buffer_mut());
+                    }
                 })?;
+
                 thread::sleep(sleep_time);
             }
 
             finished.store(true, std::sync::atomic::Ordering::Relaxed);
             let result = solver_thread.join().unwrap();
+            ratatui::restore();
             Ok(result.unwrap())
         }
     }

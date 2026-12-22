@@ -90,10 +90,6 @@ impl Tui {
                     "Press 'q' to exit, 'enter' to start.",
                     Style::new(),
                 ));
-                lines.push(Line::styled(
-                    "You cannot exit once started! (except with pkill hihi)",
-                    Style::new(),
-                ));
                 #[cfg(not(perf_profile))]
                 {
                     lines.insert(
