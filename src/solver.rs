@@ -45,9 +45,6 @@ impl Solver {
         let avg_delta_f = avg_delta as f32 / 1_000_000.0;
 
         let t0 = -(avg_delta_f) / f32::ln(0.8);
-        // println!("T0: {}, avg_delta {}", t0, avg_delta_f);
-
-        // println!("Starting with {}", self.sol.cost);
         let mut temp_progress = 0.0;
 
         while temp_progress < 7.0 {
